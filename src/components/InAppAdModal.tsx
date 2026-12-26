@@ -108,8 +108,14 @@ export function InAppAdModal({
               </span>
             ) : isRewarded ? (
               <span className="inline-flex items-center gap-1.5 rounded-full bg-[#D4AF37]/20 border border-[#F5DC84]/45 px-2.5 py-1 text-xs font-extrabold text-[#FFF0B3] tabular-nums">
-                <Coins className="h-3.5 w-3.5 text-[#F5DC84]" />
-                <span>+{rewardAmount} كوينز عند الإغلاق</span>
+                {rewardAmount > 0 ? (
+                  <>
+                    <Coins className="h-3.5 w-3.5 text-[#F5DC84]" />
+                    <span>+{rewardAmount} كوينز عند الإكمال</span>
+                  </>
+                ) : (
+                  <span>أكمل الإعلان للحصول على الميزة</span>
+                )}
               </span>
             ) : (
               <span className="inline-flex items-center gap-1.5 text-sm font-extrabold text-[#F5DC84]">
@@ -165,7 +171,9 @@ export function InAppAdModal({
               ? skinName
                 ? 'اضغط استلام التشكيلة لتفعيلها فوراً'
                 : isRewarded
-                  ? `اضغط (✕) لاستلام +${rewardAmount} كوينز`
+                  ? rewardAmount > 0
+                    ? `اضغط (✕) لاستلام +${rewardAmount} كوينز`
+                    : 'أكمل الإعلان لتفعيل الميزة المطلوبة'
                   : 'اضغط (✕) للعودة إلى اللعب'
               : `سيظهر زر ${skinName ? 'الاستلام' : 'الإغلاق'} بعد ${secondsLeft} ${secondsLeft === 1 ? 'ثانية' : 'ثوانٍ'}...`}
           </span>

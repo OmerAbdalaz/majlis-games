@@ -167,7 +167,8 @@ interface GameScreenProps {
   onToggleTauntMute?: () => void;
   onBack: () => void;
   onAwardCoins: (amount: number) => void;
-  onRequestRewardedAd: (onGranted: (coinsAdded: number) => void) => void;
+  onRequestRewardedAd: (onGranted: (coinsAdded: number) => void, rewardAmount?: number) => void;
+  onRequestPrivacyChoices?: () => void;
   onRoundCompleted?: () => void;
   onConsumeHint: () => boolean;
   onBuyHints: (amount: number, cost: number) => boolean;
@@ -251,6 +252,7 @@ export function GameScreen({
   onBack,
   onAwardCoins,
   onRequestRewardedAd,
+  onRequestPrivacyChoices,
   onRoundCompleted,
   onConsumeHint,
   onBuyHints,
@@ -327,6 +329,35 @@ export function GameScreen({
     window.setTimeout(() => {
       setToast((curr) => (curr === msg ? null : curr));
     }, 2200);
+  }, []);
+
+  useEffect(() => {
+    if (!('wakeLock' in navigator)) return;
+    let wakeLock: WakeLockSentinel | null = null;
+    let disposed = false;
+
+    const acquireWakeLock = async () => {
+      if (disposed || document.visibilityState !== 'visible' || wakeLock) return;
+      try {
+        wakeLock = await navigator.wakeLock.request('screen');
+      } catch (error) {
+        console.warn('Screen wake lock could not be acquired', error);
+      }
+    };
+    const onVisibilityChange = () => {
+      if (document.visibilityState === 'visible') {
+        wakeLock = null;
+        void acquireWakeLock();
+      }
+    };
+
+    void acquireWakeLock();
+    document.addEventListener('visibilitychange', onVisibilityChange);
+    return () => {
+      disposed = true;
+      document.removeEventListener('visibilitychange', onVisibilityChange);
+      if (wakeLock && !wakeLock.released) void wakeLock.release();
+    };
   }, []);
 
   const triggerTauntBubble = useCallback((text: string, sender?: string, playSound = true) => {
@@ -482,6 +513,7 @@ export function GameScreen({
       onMatchEnd?.(gameId, mode, 'draw');
     } else if (mode === 'local') {
       window.setTimeout(() => sfx.win(), 160);
+      if ('vibrate' in navigator) navigator.vibrate([35, 35, 65]);
       onAwardCoins(WIN_COIN_REWARD);
       setEarnedReward(WIN_COIN_REWARD);
       onMatchEnd?.(gameId, mode, snap.winner === 1 ? 'p1' : 'p2');
@@ -490,6 +522,7 @@ export function GameScreen({
       const won = snap.winner === targetWinPlayer;
       if (won) {
         window.setTimeout(() => sfx.win(), 160);
+        if ('vibrate' in navigator) navigator.vibrate([35, 35, 65]);
         const reward = usesLevelSystem ? currentLevelInfo.rewardCoins : WIN_COIN_REWARD;
         onAwardCoins(reward);
         setEarnedReward(reward);
@@ -807,16 +840,7 @@ export function GameScreen({
     showToast,
   ]);
 
-  // 2-second Hint highlighting the best available move
-  const handleHint = () => {
-    if (snap.winner || boardDisabled) return;
-
-    if (hints <= 0) {
-      sfx.tap();
-      setOutOfHintsOpen(true);
-      return;
-    }
-
+  const findHint = (): unknown => {
     let computed: unknown = null;
     if (gameId === 'seega') computed = getSeegaBestMove(state as SeegaState, { noise: 0.05, lookahead: true });
     else if (gameId === 'safarjat') computed = getSafarjatBestMove(state as SafarjatState);
@@ -843,20 +867,36 @@ export function GameScreen({
       computed = getHareegBestMove(state as HareegState)?.card.id ?? null;
     }
 
-    if (computed !== null && computed !== undefined) {
-      if (!onConsumeHint()) {
-        setOutOfHintsOpen(true);
-        return;
-      }
-      sfx.hint();
-      setHint(computed);
-      showToast('أفضل حركة مظلّلة لثانيتين');
-      if (hintTimerRef.current) window.clearTimeout(hintTimerRef.current);
-      hintTimerRef.current = window.setTimeout(() => {
-        setHint(null);
-        hintTimerRef.current = null;
-      }, 2000);
+    return computed;
+  };
+
+  const revealHint = (consumeHint: boolean) => {
+    if (snap.winner || boardDisabled) return;
+    const computed = findHint();
+    if (computed === null || computed === undefined) return;
+    if (consumeHint && !onConsumeHint()) {
+      setOutOfHintsOpen(true);
+      return;
     }
+    sfx.hint();
+    setHint(computed);
+    showToast('أفضل حركة مظلّلة لثانيتين');
+    if (hintTimerRef.current) window.clearTimeout(hintTimerRef.current);
+    hintTimerRef.current = window.setTimeout(() => {
+      setHint(null);
+      hintTimerRef.current = null;
+    }, 2000);
+  };
+
+  // 2-second Hint highlighting the best available move
+  const handleHint = () => {
+    if (snap.winner || boardDisabled) return;
+    if (hints <= 0) {
+      sfx.tap();
+      setOutOfHintsOpen(true);
+      return;
+    }
+    revealHint(true);
   };
 
   const handleSendManualTaunt = (phrase: string) => {
@@ -932,17 +972,7 @@ export function GameScreen({
     }
   };
 
-  const handleUndo = () => {
-    if (ludoHopState) return;
-    if (isOnline) {
-      showToast('التراجع غير متاح أونلاين');
-      return;
-    }
-    if (history.length === 0) {
-      showToast('لا توجد حركة للتراجع');
-      return;
-    }
-
+  const undoMove = () => {
     sfx.undo();
     clearHint();
     setAiThinking(false);
@@ -963,6 +993,19 @@ export function GameScreen({
       setLocalState(prev);
       setHistory(history.slice(0, -1));
     }
+  };
+
+  const handleUndo = () => {
+    if (ludoHopState) return;
+    if (isOnline) {
+      showToast('التراجع غير متاح أونلاين');
+      return;
+    }
+    if (history.length === 0) {
+      showToast('لا توجد حركة للتراجع');
+      return;
+    }
+    onRequestRewardedAd(() => undoMove(), 0);
   };
 
   const handleRestart = () => {
@@ -1892,6 +1935,20 @@ export function GameScreen({
               </button>
             )}
 
+            {onRequestPrivacyChoices && (
+              <button
+                type="button"
+                onClick={() => {
+                  sfx.tap();
+                  onRequestPrivacyChoices();
+                }}
+                className="flex w-full items-center justify-between rounded-xl border border-[#D4AF37]/30 bg-[#0B3123] px-4 py-3 text-sm font-bold text-[#F5EFE0] hover:border-[#F5DC84]/60"
+              >
+                <span>خيارات الخصوصية والإعلانات</span>
+                <Settings className="h-5 w-5 text-[#F5DC84]" />
+              </button>
+            )}
+
             <button
               type="button"
               onClick={() => {
@@ -2055,6 +2112,7 @@ export function GameScreen({
                 onClick={() => {
                   sfx.tap();
                   onRequestRewardedAd((amt) => {
+                    onAwardCoins(amt);
                     showToast(`تمت إضافة +${amt} كوينز لرصيدك!`);
                   });
                 }}
@@ -2062,6 +2120,20 @@ export function GameScreen({
               >
                 <Gift className="h-4.5 w-4.5 shrink-0" />
                 <span>شاهد إعلاناً (+{AD_COIN_REWARD} كوينز)</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  sfx.tap();
+                  onRequestRewardedAd(() => {
+                    setOutOfHintsOpen(false);
+                    revealHint(false);
+                  }, 0);
+                }}
+                className="flex w-full items-center justify-center gap-2 rounded-xl border border-[#6EE7B7]/40 bg-[#0D3828] px-4 py-3 text-sm font-extrabold text-[#D1FAE5] hover:bg-[#14523B]"
+              >
+                <Lightbulb className="h-4 w-4 shrink-0" />
+                <span>شاهد إعلاناً للحصول على تلميح</span>
               </button>
             </div>
           </div>
@@ -2115,15 +2187,16 @@ export function GameScreen({
                   onClick={() => {
                     sfx.tap();
                     onRequestRewardedAd((bonusCoins) => {
+                      onAwardCoins(bonusCoins);
                       setDoubledThisRound(true);
                       setEarnedReward((prev) => prev + bonusCoins);
                       showToast(`تمت مضاعفة المكافأة (+${bonusCoins} كوينز)!`);
-                    });
+                    }, earnedReward);
                   }}
                   className="flex w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-b from-[#FFF0B3] via-[#D4AF37] to-[#B0861C] px-4 py-3 text-sm font-extrabold text-[#0A2E20] shadow-[0_8px_20px_rgba(212,175,55,0.35)] active:scale-[0.98] transition-transform"
                 >
                   <Gift className="h-4.5 w-4.5 shrink-0" />
-                  <span>مضاعفة المكافأة (+{AD_COIN_REWARD} كوينز)</span>
+                  <span>مضاعفة العملات (+{earnedReward} كوينز)</span>
                 </button>
               )}
               {((mode === 'local' && snap.winner !== 'draw') ||
@@ -2143,9 +2216,12 @@ export function GameScreen({
                         hareeg: 'خلصت أوراقي وغلبت في الحريق السوداني! لو راجل تعال نافسني 🔥',
                       };
                       const base = msgs[gameId];
-                      return usesLevelSystem
+                      const challenge = usesLevelSystem
                         ? `${base} (المستوى ${currentLevelInfo.level}: ${currentLevelInfo.title})`
                         : base;
+                      return isOnline && onlineRoom
+                        ? `${challenge}\nتحداك في ${GAMES_MAP[gameId].name}! رمز الغرفة: ${onlineRoom.code}`
+                        : challenge;
                     })(),
                   )}`}
                   target="_blank"

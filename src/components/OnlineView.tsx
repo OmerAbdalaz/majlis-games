@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { ArrowRight, Copy, DoorOpen, Globe, Plus, Radio, Users } from 'lucide-react';
+import { ArrowRight, Copy, DoorOpen, Globe, Plus, Radio, Share2, Users } from 'lucide-react';
 import type {
   ActiveOnlineRoom,
   GameId,
@@ -111,6 +111,15 @@ export function OnlineView({
               <p role="status" className="min-h-5 text-xs font-bold text-emerald-200">
                 {copied ? 'تم نسخ الرمز' : activeRoom.status === 'playing' ? `${activeRoom.hostName} ضد ${activeRoom.guestName ?? 'صديقك'}` : 'شارك الرمز ليتمكن صديقك من الانضمام'}
               </p>
+              <a
+                href={`https://wa.me/?text=${encodeURIComponent(`أتحداك في ${GAMES_MAP[activeRoom.gameId].name} عبر مجلس الألعاب! انضم إلى الغرفة برمز: ${activeRoom.code}`)}`}
+                target="_blank"
+                rel="noopener noreferrer"
+                onClick={() => sfx.tap()}
+                className="mt-4 inline-flex w-full items-center justify-center gap-2 rounded-xl border border-[#6EE7B7]/45 bg-[#1F8A4C] px-4 py-3 text-sm font-extrabold text-white shadow-md hover:bg-[#25A25A]"
+              >
+                <Share2 className="h-4 w-4" /> تحدي صديق عبر واتساب
+              </a>
               <button type="button" onClick={onLeaveRoom} className="mt-4 inline-flex items-center gap-2 rounded-xl border border-red-300/25 bg-red-950/35 px-4 py-2 text-sm font-bold text-red-100 hover:bg-red-900/45">
                 <DoorOpen className="h-4 w-4" /> مغادرة الغرفة
               </button>

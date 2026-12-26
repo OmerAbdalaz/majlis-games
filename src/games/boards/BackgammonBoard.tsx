@@ -6,6 +6,7 @@ import {
   type BackgammonMove,
   type BackgammonState,
 } from '../backgammon';
+import { DiceCube } from '../../components/art/DiceCube';
 
 interface BackgammonBoardProps {
   state: BackgammonState;
@@ -17,24 +18,18 @@ interface BackgammonBoardProps {
 }
 
 function DieFace({ value }: { value: number }) {
-  const pips: Record<number, [number, number][]> = {
-    1: [[50, 50]],
-    2: [[28, 28], [72, 72]],
-    3: [[28, 28], [50, 50], [72, 72]],
-    4: [[28, 28], [72, 28], [28, 72], [72, 72]],
-    5: [[28, 28], [72, 28], [50, 50], [28, 72], [72, 72]],
-    6: [[28, 24], [72, 24], [28, 50], [72, 50], [28, 76], [72, 76]],
-  };
+  const [rolling, setRolling] = useState(true);
+
+  useEffect(() => {
+    setRolling(true);
+    const timeout = window.setTimeout(() => setRolling(false), 460);
+    return () => window.clearTimeout(timeout);
+  }, [value]);
+
   return (
-    <svg
-      viewBox="0 0 100 100"
-      className="h-9 w-9 rounded-lg bg-[#F5EFE0] border-2 border-[#B8922E] shadow-md sm:h-10 sm:w-10"
-      aria-label={`نرد ${value}`}
-    >
-      {(pips[value] ?? []).map(([x, y], i) => (
-        <circle key={i} cx={x} cy={y} r="9" fill="#0B2D20" />
-      ))}
-    </svg>
+    <span role="img" className="flex h-10 w-10 items-center justify-center" aria-label={`نرد ${value}`}>
+      <DiceCube value={value} rolling={rolling} />
+    </span>
   );
 }
 

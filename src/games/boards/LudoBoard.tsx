@@ -16,6 +16,7 @@ import {
 } from '../ludo';
 import { Board25DFrame } from '../../components/art/Board25DFrame';
 import { LudoPawnArt } from '../../components/art/GamePieces25D';
+import { DiceCube } from '../../components/art/DiceCube';
 
 interface LudoBoardProps {
   state: LudoState;
@@ -28,63 +29,6 @@ interface LudoBoardProps {
   onRoll: () => void;
   onMove: (tokenIdx: number) => void;
   onRestart?: () => void;
-}
-
-const FACE_PIP_COORDS: Record<number, { cx: number; cy: number; red?: boolean }[]> = {
-  1: [{ cx: 50, cy: 50, red: true }],
-  2: [
-    { cx: 26, cy: 26 },
-    { cx: 74, cy: 74 },
-  ],
-  3: [
-    { cx: 26, cy: 26 },
-    { cx: 50, cy: 50 },
-    { cx: 74, cy: 74 },
-  ],
-  4: [
-    { cx: 26, cy: 26 },
-    { cx: 74, cy: 26 },
-    { cx: 26, cy: 74 },
-    { cx: 74, cy: 74 },
-  ],
-  5: [
-    { cx: 26, cy: 26 },
-    { cx: 74, cy: 26 },
-    { cx: 50, cy: 50 },
-    { cx: 26, cy: 74 },
-    { cx: 74, cy: 74 },
-  ],
-  6: [
-    { cx: 28, cy: 22 },
-    { cx: 72, cy: 22 },
-    { cx: 28, cy: 50 },
-    { cx: 72, cy: 50 },
-    { cx: 28, cy: 78 },
-    { cx: 72, cy: 78 },
-  ],
-};
-
-function DiceFacePips({ face }: { face: number }) {
-  const pips = FACE_PIP_COORDS[face] ?? FACE_PIP_COORDS[1];
-  return (
-    <svg viewBox="0 0 100 100" className="h-full w-full" aria-hidden="true">
-      {pips.map((p, idx) =>
-        p.red ? (
-          <g key={idx}>
-            <circle cx={p.cx} cy={p.cy + 2.4} r="17" fill="#FFFFFF" fillOpacity="0.72" />
-            <circle cx={p.cx} cy={p.cy} r="16.5" fill="#DC2626" stroke="#7F1D1D" strokeWidth="2.2" />
-            <circle cx={p.cx - 4.4} cy={p.cy - 4.6} r="5" fill="#FCA5A5" fillOpacity="0.82" />
-          </g>
-        ) : (
-          <g key={idx}>
-            <circle cx={p.cx} cy={p.cy + 2} r="11.2" fill="#FFFFFF" fillOpacity="0.68" />
-            <circle cx={p.cx} cy={p.cy} r="11" fill="#141414" stroke="#000000" strokeWidth="1.2" />
-            <circle cx={p.cx - 3} cy={p.cy - 3.2} r="2.8" fill="#FFFFFF" fillOpacity="0.28" />
-          </g>
-        ),
-      )}
-    </svg>
-  );
 }
 
 function CornerPlayerDiceBox({
@@ -183,8 +127,8 @@ function CornerPlayerDiceBox({
         aria-label={canClick ? `ارمِ نرد ${meta.name}` : `نرد ${meta.name}: ${dieValue}`}
         title={canClick ? 'المس النرد للرمي' : `${meta.name}: ${dieValue}`}
         className={`relative flex h-[44px] w-[44px] shrink-0 items-center justify-center rounded-[11px] p-[3.5px] transition-transform focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FFF3B0] sm:h-[50px] sm:w-[50px] sm:rounded-[12px] ${
-          rolling ? 'ludo-die-roll' : ''
-        } ${canClick ? 'cursor-pointer hover:scale-105 active:scale-95' : 'cursor-default'}`}
+          canClick ? 'cursor-pointer hover:scale-105 active:scale-95' : 'cursor-default'
+        }`}
         style={{
           transform: rolling ? undefined : 'rotate(0deg)',
           background: 'linear-gradient(155deg, #FFFFFF 0%, #FAF4E4 56%, #E5D6B2 100%)',
@@ -194,13 +138,7 @@ function CornerPlayerDiceBox({
             : '0 3px 0 #8F7C51, 0 4px 8px rgba(0, 0, 0, 0.42), inset 0 1px 2px rgba(255, 255, 255, 0.85)',
         }}
       >
-        <span
-          aria-hidden="true"
-          className="pointer-events-none absolute inset-[2px] rounded-[9px] border border-white/75"
-        />
-        <span className="relative z-10 h-full w-full">
-          <DiceFacePips face={shownFace} />
-        </span>
+        <DiceCube value={shownFace} rolling={rolling} />
       </button>
 
       {/* Player Meta Label beside the Die */}

@@ -24,6 +24,7 @@ interface ShopViewProps {
   onAddCoins: (amount: number) => void;
   onRequestRewardedAd: (onGranted: (coinsAdded: number) => void) => void;
   onBuyHints: (amount: number, cost: number) => boolean;
+  onBuySkin: (gameId: GameId, skin: GameSkin) => boolean;
   onSelectTheme: (id: PieceThemeId) => void;
   onEquipSkin: (gameId: GameId, skinId: string) => void;
   onRequestSkinUnlockAd: (gameId: GameId, skin: GameSkin) => void;
@@ -32,10 +33,12 @@ interface ShopViewProps {
 export function ShopView({
   coins,
   hints,
+  onAddCoins,
   unlockedSkins,
   equippedSkins,
   onRequestRewardedAd,
   onBuyHints,
+  onBuySkin,
   onEquipSkin,
   onRequestSkinUnlockAd,
 }: ShopViewProps) {
@@ -67,7 +70,7 @@ export function ShopView({
             <div>
               <h1 className="text-xl font-extrabold text-[#F5EFE0]">المتجر والتشكيلات</h1>
               <p className="text-xs font-semibold text-[#B6C5BC]">
-                اختر تشكيلتك المفضلة لكل لعبة · ٣ مجانية + ٧ بالإعلان
+                اختر تشكيلتك المفضلة لكل لعبة · ٣ مجانية والبقية بالكوينز
               </p>
             </div>
           </div>
@@ -100,6 +103,7 @@ export function ShopView({
             onClick={() => {
               sfx.tap();
               onRequestRewardedAd((amt) => {
+                onAddCoins(amt);
                 showMsg(`تمت إضافة +${amt} كوينز لرصيدك!`);
               });
             }}
@@ -272,17 +276,36 @@ export function ShopView({
                     تفعيل
                   </button>
                 ) : (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      sfx.tap();
-                      onRequestSkinUnlockAd(skin.gameId, skin);
-                    }}
-                    className="flex w-full items-center justify-center gap-1.5 rounded-xl bg-gradient-to-b from-[#FFF0B3] via-[#D4AF37] to-[#B0861C] py-2 text-xs font-extrabold text-[#0A2E20] shadow-[0_4px_12px_rgba(212,175,55,0.3)] hover:brightness-105 active:scale-[0.98] transition-all"
-                  >
-                    <Play className="h-3 w-3 fill-current" />
-                    <span>افتح بإعلان</span>
-                  </button>
+                  <div className="space-y-1.5">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const price = skin.index * 50;
+                        if (coins < price) {
+                          sfx.tap();
+                          showMsg(`تحتاج ${price} كوينز لشراء هذه التشكيلة`);
+                        } else if (onBuySkin(skin.gameId, skin)) {
+                          sfx.coin();
+                          showMsg(`تم شراء وتفعيل «${skin.name}»`);
+                        }
+                      }}
+                      className="flex w-full items-center justify-center gap-1.5 rounded-xl bg-gradient-to-b from-[#FFF0B3] via-[#D4AF37] to-[#B0861C] py-2 text-xs font-extrabold text-[#0A2E20] shadow-[0_4px_12px_rgba(212,175,55,0.3)] hover:brightness-105 active:scale-[0.98] transition-all"
+                    >
+                      <Coins className="h-3.5 w-3.5" />
+                      <span>شراء · {skin.index * 50}</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        sfx.tap();
+                        onRequestSkinUnlockAd(skin.gameId, skin);
+                      }}
+                      className="flex w-full items-center justify-center gap-1 text-[10px] font-bold text-[#B6C5BC] hover:text-[#FFF0B3]"
+                    >
+                      <Play className="h-3 w-3 fill-current" />
+                      <span>أو افتح بإعلان</span>
+                    </button>
+                  </div>
                 )}
               </div>
             );

@@ -1,26 +1,29 @@
-name: Build Majlis Games APK
+name: Build Majlis Games Android Release
 
 on:
   workflow_dispatch:
   push:
+    branches:
+      - main
     paths:
+      - '.github/android-template/**'
       - '.github/workflows/build-apk.yml'
+      - 'capacitor.config.json'
+      - 'index.html'
+      - 'metadata.json'
+      - 'package.json'
+      - 'public/assets/app-icon.svg'
+      - 'scripts/configure-android.py'
+      - 'src/**'
+
+permissions:
+  contents: read
 
 jobs:
   build:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-
-      - name: Extract App Files
-        run: |
-          unzip -o untitled.zip -d extracted
-          if [ -f "extracted/package.json" ]; then
-            cp -rf extracted/* .
-          else
-            SUBDIR=$(find extracted -mindepth 1 -maxdepth 1 -type d | head -n 1)
-            cp -rf "$SUBDIR"/* .
-          fi
 
       - uses: actions/setup-node@v4
         with:
@@ -29,41 +32,39 @@ jobs:
       - uses: actions/setup-java@v4
         with:
           distribution: 'temurin'
-          java-version: '17'
+          java-version: '21'
 
-      - name: Build Web Assets
+      - uses: android-actions/setup-android@v3
+      - name: Install Android SDK 36
+        run: sdkmanager "platforms;android-36" "build-tools;36.0.0"
+
+      - name: Build web app
         run: |
           npm install --legacy-peer-deps
+          npm run lint
           npm run build
 
-      - name: Setup Capacitor Android & Icon
+      - name: Add Capacitor Android
         run: |
-          npm install @capacitor/core@6 @capacitor/cli@6 @capacitor/android@6 --legacy-peer-deps
-          cat << 'EOF' > capacitor.config.json
-          {
-            "appId": "com.majlis.games.sd",
-            "appName": "Majlis Games",
-            "webDir": "dist",
-            "bundledWebRuntime": false
-          }
-          EOF
+          npm install --no-save @capacitor/core@8.0.0 @capacitor/cli@8.0.0 @capacitor/android@8.0.0 --legacy-peer-deps
           npx cap add android
-          sed -i 's/Majlis Games/مجلس الألعاب/g' android/app/src/main/res/values/strings.xml
-          if [ -f "Icon.jpg" ]; then
-            mkdir -p android/app/src/main/res/drawable
-            cp Icon.jpg android/app/src/main/res/drawable/ic_launcher_foreground.jpg
-          fi
           npx cap sync android
 
-      - name: Build Debug APK
+      - name: Configure Android identity, Wortise and launcher icons
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y imagemagick
+          python scripts/configure-android.py
+
+      - name: Build release APK
         run: |
           cd android
           chmod +x gradlew
-          ./gradlew assembleDebug
+          ./gradlew --no-daemon assembleRelease
+          cp app/build/outputs/apk/release/app-release-unsigned.apk ../app-release.apk
 
-      - name: Upload APK
-        uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v4
         with:
-          name: Majlis-Games-APK
-          path: android/app/build/outputs/apk/debug/app-debug.apk
-          
+          name: app-release
+          path: app-release.apk
+          if-no-files-found: error

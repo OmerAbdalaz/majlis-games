@@ -24,6 +24,7 @@ import {
 import type { LudoPlayerNum } from './games/ludo';
 import type { GameSkin } from './data/skins';
 import { preloadGameSounds, setSoundMuted, setTauntMuted, sfx } from './utils/sound';
+import { requestWortisePrivacyChoices, showWortiseRewardedAd } from './utils/wortiseAds';
 import {
   appendMatchRecord,
   canClaimDailyReward,
@@ -341,11 +342,27 @@ export default function App() {
     });
   }, []);
 
-  const handleRequestRewardedAd = useCallback((onGranted: (coinsAdded: number) => void) => {
+  const handleRequestRewardedAd = useCallback((
+    onGranted: (coinsAdded: number) => void,
+    rewardAmount = AD_COIN_REWARD,
+  ) => {
     if (typeof navigator !== 'undefined' && !navigator.onLine) {
       setOfflineAdMsg(
-        'لا يوجد اتصال بالإنترنت حالياً. يرجى الاتصال بالشبكة لمشاهدة الإعلان والحصول على +50 كوينز.',
+        rewardAmount > 0
+          ? `لا يوجد اتصال بالإنترنت حالياً. اتصل بالشبكة لمشاهدة الإعلان والحصول على +${rewardAmount} كوينز.`
+          : 'لا يوجد اتصال بالإنترنت حالياً لمشاهدة الإعلان وإكمال هذه الميزة.',
       );
+      return;
+    }
+    const nativeAd = showWortiseRewardedAd();
+    if (nativeAd) {
+      void nativeAd.then((earned) => {
+        if (earned) onGranted(rewardAmount);
+        else setOfflineAdMsg('الإعلان غير متاح حالياً أو لم يكتمل؛ لم تتم إضافة أي مكافأة.');
+      }).catch((error: unknown) => {
+        console.error('Wortise rewarded ad failed', error);
+        setOfflineAdMsg('تعذر تشغيل الإعلان حالياً. حاول مرة أخرى لاحقاً.');
+      });
       return;
     }
     if (interstitialTimerRef.current) {
@@ -355,7 +372,7 @@ export default function App() {
     setAdModal({
       open: true,
       isRewarded: true,
-      rewardAmount: AD_COIN_REWARD,
+      rewardAmount,
       onGranted,
     });
   }, []);
@@ -369,6 +386,22 @@ export default function App() {
       setOfflineAdMsg(
         `لا يوجد اتصال بالإنترنت حالياً. يرجى الاتصال بالشبكة لمشاهدة الإعلان وفتح تشكيلة «${skin.name}».`,
       );
+      return;
+    }
+    const nativeAd = showWortiseRewardedAd();
+    if (nativeAd) {
+      void nativeAd.then((earned) => {
+        if (earned) {
+          sfx.coin();
+          setUnlockedSkins(unlockGameSkin(gameId, skin.id));
+          setEquippedSkins(equipGameSkin(gameId, skin.id));
+        } else {
+          setOfflineAdMsg('الإعلان غير متاح حالياً أو لم يكتمل؛ لم تُفتح التشكيلة.');
+        }
+      }).catch((error: unknown) => {
+        console.error('Wortise skin unlock ad failed', error);
+        setOfflineAdMsg('تعذر تشغيل الإعلان حالياً. حاول مرة أخرى لاحقاً.');
+      });
       return;
     }
     if (interstitialTimerRef.current) {
@@ -418,11 +451,11 @@ export default function App() {
         curr.onSkinGranted();
         return;
       }
-      if (curr.isRewarded && curr.rewardAmount > 0) {
-        sfx.coin();
+      if (curr.isRewarded) {
+        if (curr.rewardAmount > 0) sfx.coin();
         if (curr.onGranted) {
           curr.onGranted(curr.rewardAmount);
-        } else {
+        } else if (curr.rewardAmount > 0) {
           handleAwardCoins(curr.rewardAmount);
         }
       }
@@ -463,6 +496,12 @@ export default function App() {
       saveMuted(next);
       return next;
     });
+  }, []);
+
+  const handlePrivacyChoices = useCallback(() => {
+    if (!requestWortisePrivacyChoices()) {
+      setOfflineAdMsg('خيارات الخصوصية متاحة في تطبيق أندرويد فقط.');
+    }
   }, []);
 
   const handleToggleTauntMute = useCallback(() => {
@@ -542,12 +581,21 @@ export default function App() {
               equippedSkins={equippedSkins}
               onAddCoins={handleAwardCoins}
               onRequestRewardedAd={(onDone) => {
-                handleRequestRewardedAd((amt) => {
-                  handleAwardCoins(amt);
-                  onDone(amt);
-                });
+                handleRequestRewardedAd(onDone);
               }}
               onBuyHints={handleBuyHints}
+              onBuySkin={(gameId, skin) => {
+                const price = skin.index * 50;
+                if (coins < price || unlockedSkins[gameId]?.includes(skin.id)) return false;
+                setCoins((prev) => {
+                  const next = Math.max(0, prev - price);
+                  saveCoins(next);
+                  return next;
+                });
+                setUnlockedSkins(unlockGameSkin(gameId, skin.id));
+                setEquippedSkins(equipGameSkin(gameId, skin.id));
+                return true;
+              }}
               onSelectTheme={handleThemeChange}
               onEquipSkin={handleEquipSkin}
               onRequestSkinUnlockAd={handleRequestSkinUnlockAd}
@@ -640,12 +688,10 @@ export default function App() {
           onToggleTauntMute={handleToggleTauntMute}
           onBack={closeOfflineGame}
           onAwardCoins={handleAwardCoins}
-          onRequestRewardedAd={(onDone) => {
-            handleRequestRewardedAd((amt) => {
-              handleAwardCoins(amt);
-              onDone(amt);
-            });
+          onRequestRewardedAd={(onDone, rewardAmount) => {
+            handleRequestRewardedAd(onDone, rewardAmount);
           }}
+          onRequestPrivacyChoices={handlePrivacyChoices}
           onRoundCompleted={handleRoundCompleted}
           onConsumeHint={handleConsumeHint}
           onBuyHints={handleBuyHints}
@@ -688,12 +734,10 @@ export default function App() {
             }
           }}
           onAwardCoins={handleAwardCoins}
-          onRequestRewardedAd={(onDone) => {
-            handleRequestRewardedAd((amt) => {
-              handleAwardCoins(amt);
-              onDone(amt);
-            });
+          onRequestRewardedAd={(onDone, rewardAmount) => {
+            handleRequestRewardedAd(onDone, rewardAmount);
           }}
+          onRequestPrivacyChoices={handlePrivacyChoices}
           onRoundCompleted={handleRoundCompleted}
           onConsumeHint={handleConsumeHint}
           onBuyHints={handleBuyHints}
