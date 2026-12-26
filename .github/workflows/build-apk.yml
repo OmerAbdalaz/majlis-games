@@ -24,7 +24,7 @@ jobs:
 
       - uses: actions/setup-node@v4
         with:
-          node-version: '20'
+          node-version: '22'
 
       - uses: actions/setup-java@v4
         with:
@@ -38,9 +38,17 @@ jobs:
 
       - name: Setup Capacitor Android & Icon
         run: |
-          npm install @capacitor/core @capacitor/cli @capacitor/android --legacy-peer-deps
-          npx cap init "مجلس الألعاب" "com.majlis.games.sd" --web-dir dist
+          npm install @capacitor/core@6 @capacitor/cli@6 @capacitor/android@6 --legacy-peer-deps
+          cat << 'EOF' > capacitor.config.json
+          {
+            "appId": "com.majlis.games.sd",
+            "appName": "Majlis Games",
+            "webDir": "dist",
+            "bundledWebRuntime": false
+          }
+          EOF
           npx cap add android
+          sed -i 's/Majlis Games/مجلس الألعاب/g' android/app/src/main/res/values/strings.xml
           if [ -f "Icon.jpg" ]; then
             mkdir -p android/app/src/main/res/drawable
             cp Icon.jpg android/app/src/main/res/drawable/ic_launcher_foreground.jpg
