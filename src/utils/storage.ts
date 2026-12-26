@@ -1,0 +1,420 @@
+import type { AiDifficulty, GameId, GameStats, MatchRecord, PieceThemeId } from '../types/games';
+import {
+  getDefaultEquippedSkinIdForGame,
+  getDefaultUnlockedSkinIdsForGame,
+} from '../data/skins';
+
+const ALL_GAME_IDS: GameId[] = [
+  'seega',
+  'safarjat',
+  'kalb_tafar',
+  'chess',
+  'dama',
+  'ludo',
+  'connect4',
+];
+
+const KEYS = {
+  theme: 'majlis_piece_theme_v2',
+  view3d: 'majlis_view_3d_v2',
+  muted: 'majlis_sound_muted_v1',
+  tauntMuted: 'majlis_taunt_muted_v1',
+  playerName: 'majlis_player_name_v1',
+  history: 'majlis_match_history_v2',
+  lastMode: 'majlis_last_mode_v1',
+  difficulty: 'majlis_ai_difficulty_v1',
+  coins: 'majlis_coins_v1',
+  hints: 'majlis_hints_v1',
+  levelSelected: 'majlis_level_selected_v1',
+  levelCompleted: 'majlis_level_completed_v1',
+  dailyReward: 'majlis_last_daily_reward_v1',
+  roundsCompleted: 'majlis_rounds_completed_v1',
+  unlockedSkins: 'majlis_unlocked_skins_v1',
+  equippedSkins: 'majlis_equipped_skins_v1',
+};
+
+export function loadPieceTheme(): PieceThemeId {
+  try {
+    const val = localStorage.getItem(KEYS.theme);
+    if (
+      val === 'royal_gold' ||
+      val === 'ivory_ebony' ||
+      val === 'walnut_classic' ||
+      val === 'desert_brass'
+    ) {
+      return val;
+    }
+  } catch {
+    // ignore storage errors
+  }
+  return 'royal_gold';
+}
+
+export function savePieceTheme(theme: PieceThemeId): void {
+  try {
+    localStorage.setItem(KEYS.theme, theme);
+  } catch {
+    // ignore
+  }
+}
+
+export function loadIs3DView(): boolean {
+  try {
+    const val = localStorage.getItem(KEYS.view3d);
+    if (val === '0') return false;
+    if (val === '1') return true;
+  } catch {
+    // ignore
+  }
+  return true; // Default to rich 3D presentation
+}
+
+export function saveIs3DView(value: boolean): void {
+  try {
+    localStorage.setItem(KEYS.view3d, value ? '1' : '0');
+  } catch {
+    // ignore
+  }
+}
+
+export function loadMuted(): boolean {
+  try {
+    return localStorage.getItem(KEYS.muted) === '1';
+  } catch {
+    return false;
+  }
+}
+
+export function saveMuted(value: boolean): void {
+  try {
+    localStorage.setItem(KEYS.muted, value ? '1' : '0');
+  } catch {
+    // ignore
+  }
+}
+
+export function loadTauntMuted(): boolean {
+  try {
+    return localStorage.getItem(KEYS.tauntMuted) === '1';
+  } catch {
+    return false;
+  }
+}
+
+export function saveTauntMuted(value: boolean): void {
+  try {
+    localStorage.setItem(KEYS.tauntMuted, value ? '1' : '0');
+  } catch {
+    // ignore
+  }
+}
+
+export function loadLastOfflineMode(): 'ai' | 'local' {
+  try {
+    return localStorage.getItem(KEYS.lastMode) === 'local' ? 'local' : 'ai';
+  } catch {
+    return 'ai';
+  }
+}
+
+export function saveLastOfflineMode(mode: 'ai' | 'local'): void {
+  try {
+    localStorage.setItem(KEYS.lastMode, mode);
+  } catch {
+    // ignore
+  }
+}
+
+export function loadAiDifficulty(): AiDifficulty {
+  try {
+    const val = localStorage.getItem(KEYS.difficulty);
+    if (val === 'easy' || val === 'medium' || val === 'hard') return val;
+  } catch {
+    // ignore
+  }
+  return 'medium';
+}
+
+export function saveAiDifficulty(diff: AiDifficulty): void {
+  try {
+    localStorage.setItem(KEYS.difficulty, diff);
+  } catch {
+    // ignore
+  }
+}
+
+export function loadCoins(): number {
+  try {
+    const raw = localStorage.getItem(KEYS.coins);
+    if (raw !== null) {
+      const n = Number(raw);
+      if (Number.isFinite(n) && n >= 0) return Math.floor(n);
+    }
+  } catch {
+    // ignore
+  }
+  return 50; // Welcome starter coins
+}
+
+export function saveCoins(value: number): void {
+  try {
+    localStorage.setItem(KEYS.coins, String(Math.max(0, Math.floor(value))));
+  } catch {
+    // ignore
+  }
+}
+
+export function loadHints(): number {
+  try {
+    const raw = localStorage.getItem(KEYS.hints);
+    if (raw !== null) {
+      const n = Number(raw);
+      if (Number.isFinite(n) && n >= 0) return Math.floor(n);
+    }
+  } catch {
+    // ignore
+  }
+  return 5; // Starter free hints
+}
+
+export function saveHints(value: number): void {
+  try {
+    localStorage.setItem(KEYS.hints, String(Math.max(0, Math.floor(value))));
+  } catch {
+    // ignore
+  }
+}
+
+export function loadSelectedLevel(gameId: GameId): number {
+  try {
+    const raw = localStorage.getItem(KEYS.levelSelected);
+    if (raw) {
+      const map = JSON.parse(raw) as Record<string, number>;
+      const val = Number(map?.[gameId]);
+      if (Number.isInteger(val) && val >= 1 && val <= 12) return val;
+    }
+  } catch {
+    // ignore
+  }
+  return 1;
+}
+
+export function saveSelectedLevel(gameId: GameId, level: number): void {
+  try {
+    const raw = localStorage.getItem(KEYS.levelSelected);
+    const map = raw ? (JSON.parse(raw) as Record<string, number>) : {};
+    map[gameId] = Math.max(1, Math.min(12, Math.floor(level)));
+    localStorage.setItem(KEYS.levelSelected, JSON.stringify(map));
+  } catch {
+    // ignore
+  }
+}
+
+export function loadCompletedLevels(gameId: GameId): number[] {
+  try {
+    const raw = localStorage.getItem(KEYS.levelCompleted);
+    if (raw) {
+      const map = JSON.parse(raw) as Record<string, number[]>;
+      const list = map?.[gameId];
+      if (Array.isArray(list)) {
+        return Array.from(
+          new Set(list.filter((n) => Number.isInteger(n) && n >= 1 && n <= 12)),
+        ).sort((a, b) => a - b);
+      }
+    }
+  } catch {
+    // ignore
+  }
+  return [];
+}
+
+export function markLevelCompleted(gameId: GameId, level: number): number[] {
+  const current = loadCompletedLevels(gameId);
+  const clamped = Math.max(1, Math.min(12, Math.floor(level)));
+  const next = Array.from(new Set([...current, clamped])).sort((a, b) => a - b);
+  try {
+    const raw = localStorage.getItem(KEYS.levelCompleted);
+    const map = raw ? (JSON.parse(raw) as Record<string, number[]>) : {};
+    map[gameId] = next;
+    localStorage.setItem(KEYS.levelCompleted, JSON.stringify(map));
+  } catch {
+    // ignore
+  }
+  return next;
+}
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+export function canClaimDailyReward(): boolean {
+  try {
+    const raw = localStorage.getItem(KEYS.dailyReward);
+    if (!raw) return true;
+    const last = Number(raw);
+    if (!Number.isFinite(last) || last <= 0) return true;
+    return Date.now() - last >= DAY_MS;
+  } catch {
+    return false;
+  }
+}
+
+export function markDailyRewardClaimed(): void {
+  try {
+    localStorage.setItem(KEYS.dailyReward, String(Date.now()));
+  } catch {
+    // ignore
+  }
+}
+
+export function incrementRoundsCompleted(): number {
+  let next = 1;
+  try {
+    const raw = localStorage.getItem(KEYS.roundsCompleted);
+    const curr = raw ? Number(raw) : 0;
+    next = Number.isFinite(curr) && curr >= 0 ? Math.floor(curr) + 1 : 1;
+    localStorage.setItem(KEYS.roundsCompleted, String(next));
+  } catch {
+    // ignore
+  }
+  return next;
+}
+
+export function loadPlayerName(): string {
+  try {
+    const val = localStorage.getItem(KEYS.playerName);
+    if (val && val.trim().length > 0) return val.trim().slice(0, 20);
+  } catch {
+    // ignore
+  }
+  return 'لاعب';
+}
+
+export function savePlayerName(name: string): void {
+  try {
+    localStorage.setItem(KEYS.playerName, name.trim().slice(0, 20));
+  } catch {
+    // ignore
+  }
+}
+
+export function loadMatchHistory(): MatchRecord[] {
+  try {
+    const raw = localStorage.getItem(KEYS.history);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? parsed.slice(0, 120) : [];
+  } catch {
+    return [];
+  }
+}
+
+export function appendMatchRecord(record: Omit<MatchRecord, 'id' | 'timestamp'>): MatchRecord[] {
+  const list = loadMatchHistory();
+  const next: MatchRecord[] = [
+    {
+      ...record,
+      id: `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+      timestamp: Date.now(),
+    },
+    ...list,
+  ].slice(0, 120);
+  try {
+    localStorage.setItem(KEYS.history, JSON.stringify(next));
+  } catch {
+    // ignore
+  }
+  return next;
+}
+
+export function clearMatchHistory(): void {
+  try {
+    localStorage.removeItem(KEYS.history);
+  } catch {
+    // ignore
+  }
+}
+
+export function computeStatsByGame(history: MatchRecord[]): Record<GameId, GameStats> {
+  const base: Record<GameId, GameStats> = {
+    seega: { played: 0, wins: 0, losses: 0, draws: 0 },
+    safarjat: { played: 0, wins: 0, losses: 0, draws: 0 },
+    kalb_tafar: { played: 0, wins: 0, losses: 0, draws: 0 },
+    chess: { played: 0, wins: 0, losses: 0, draws: 0 },
+    dama: { played: 0, wins: 0, losses: 0, draws: 0 },
+    ludo: { played: 0, wins: 0, losses: 0, draws: 0 },
+    connect4: { played: 0, wins: 0, losses: 0, draws: 0 },
+  };
+  for (const r of history) {
+    if (!base[r.gameId]) continue;
+    base[r.gameId].played += 1;
+    if (r.result === 'win' || r.result === 'p1') base[r.gameId].wins += 1;
+    else if (r.result === 'loss' || r.result === 'p2') base[r.gameId].losses += 1;
+    else base[r.gameId].draws += 1;
+  }
+  return base;
+}
+
+export function loadUnlockedSkins(): Record<GameId, string[]> {
+  const result = {} as Record<GameId, string[]>;
+  for (const gId of ALL_GAME_IDS) {
+    result[gId] = getDefaultUnlockedSkinIdsForGame(gId);
+  }
+  try {
+    const raw = localStorage.getItem(KEYS.unlockedSkins);
+    if (!raw) return result;
+    const parsed = JSON.parse(raw) as Partial<Record<GameId, string[]>>;
+    for (const gId of ALL_GAME_IDS) {
+      const defaults = getDefaultUnlockedSkinIdsForGame(gId);
+      const saved = Array.isArray(parsed?.[gId])
+        ? parsed[gId]!.filter((x): x is string => typeof x === 'string')
+        : [];
+      result[gId] = Array.from(new Set([...defaults, ...saved]));
+    }
+  } catch {
+    // ignore storage errors
+  }
+  return result;
+}
+
+export function unlockGameSkin(gameId: GameId, skinId: string): Record<GameId, string[]> {
+  const curr = loadUnlockedSkins();
+  const nextForGame = Array.from(new Set([...(curr[gameId] ?? []), skinId]));
+  const next = { ...curr, [gameId]: nextForGame };
+  try {
+    localStorage.setItem(KEYS.unlockedSkins, JSON.stringify(next));
+  } catch {
+    // ignore storage errors
+  }
+  return next;
+}
+
+export function loadEquippedSkins(): Record<GameId, string> {
+  const result = {} as Record<GameId, string>;
+  for (const gId of ALL_GAME_IDS) {
+    result[gId] = getDefaultEquippedSkinIdForGame(gId);
+  }
+  try {
+    const raw = localStorage.getItem(KEYS.equippedSkins);
+    if (!raw) return result;
+    const parsed = JSON.parse(raw) as Partial<Record<GameId, string>>;
+    for (const gId of ALL_GAME_IDS) {
+      if (typeof parsed?.[gId] === 'string' && parsed[gId]!.length > 0) {
+        result[gId] = parsed[gId]!;
+      }
+    }
+  } catch {
+    // ignore storage errors
+  }
+  return result;
+}
+
+export function equipGameSkin(gameId: GameId, skinId: string): Record<GameId, string> {
+  const curr = loadEquippedSkins();
+  const next = { ...curr, [gameId]: skinId };
+  try {
+    localStorage.setItem(KEYS.equippedSkins, JSON.stringify(next));
+  } catch {
+    // ignore storage errors
+  }
+  return next;
+}
+

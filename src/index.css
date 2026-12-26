@@ -1,0 +1,418 @@
+@import "tailwindcss";
+
+@theme {
+  --font-cairo: "Cairo", "Noto Sans Arabic", "Segoe UI", Tahoma, system-ui, -apple-system, sans-serif;
+  --color-heritage-deep: #071F16;
+  --color-heritage-dark: #0A2E20;
+  --color-heritage-surface: #0F3B2A;
+  --color-heritage-card: #124431;
+  --color-heritage-gold: #D4AF37;
+  --color-heritage-gold-light: #E8CA68;
+  --color-heritage-gold-dark: #9D7C1F;
+  --color-heritage-ivory: #F5EFE0;
+  --color-heritage-muted: #B6C5BC;
+}
+
+@layer base {
+  html,
+  body,
+  #root {
+    height: 100%;
+    font-family: "Cairo", "Noto Sans Arabic", "Segoe UI", Tahoma, system-ui, -apple-system, sans-serif;
+    background-color: #071F16;
+    color: #F5EFE0;
+    overscroll-behavior: none;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  button {
+    font-family: inherit;
+  }
+}
+
+.heritage-pattern {
+  background-color: #0A2E20;
+  background-image:
+    radial-gradient(circle at 50% 30%, rgba(212, 175, 55, 0.14) 0%, rgba(10, 46, 32, 0) 58%),
+    url("data:image/svg+xml,%3Csvg width='64' height='64' viewBox='0 0 64 64' xmlns='http://www.w3.org/2000/svg'%3E%3Cg fill='none' stroke='%23D4AF37' stroke-opacity='0.065' stroke-width='1'%3E%3Cpath d='M32 4 L40 24 L60 32 L40 40 L32 60 L24 40 L4 32 L24 24 Z'/%3E%3Ccircle cx='32' cy='32' r='6'/%3E%3C/g%3E%3C/svg%3E");
+}
+
+.heritage-surface-pattern {
+  background-image:
+    radial-gradient(ellipse at top, rgba(212, 175, 55, 0.08) 0%, transparent 52%),
+    url("data:image/svg+xml,%3Csvg width='72' height='72' viewBox='0 0 72 72' xmlns='http://www.w3.org/2000/svg'%3E%3Cg fill='none' stroke='%23D4AF37' stroke-opacity='0.04' stroke-width='1'%3E%3Cpath d='M36 6 L45 27 L66 36 L45 45 L36 66 L27 45 L6 36 L27 27 Z'/%3E%3C/g%3E%3C/svg%3E");
+}
+
+@keyframes splash-fill {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(1);
+  }
+}
+
+.animate-splash-fill {
+  transform-origin: right center;
+  animation: splash-fill 1.45s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+@keyframes fade-in-up {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.animate-fade-in-up {
+  animation: fade-in-up 0.28s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+@keyframes pop-in {
+  from {
+    opacity: 0;
+    transform: scale(0.92);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+.animate-pop-in {
+  animation: pop-in 0.2s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+@keyframes piece-drop {
+  0% {
+    transform: translateY(-28px) scale(0.94);
+    opacity: 0.7;
+  }
+  70% {
+    transform: translateY(2px) scale(1.02);
+    opacity: 1;
+  }
+  100% {
+    transform: translateY(0) scale(1);
+    opacity: 1;
+  }
+}
+
+.animate-piece-drop {
+  animation: piece-drop 0.22s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+@keyframes confetti-fall {
+  0% {
+    transform: translateY(-16px) rotate(0deg) scale(0.9);
+    opacity: 0;
+  }
+  15% {
+    opacity: 1;
+  }
+  100% {
+    transform: translateY(150px) rotate(240deg) scale(0.65);
+    opacity: 0;
+  }
+}
+
+.animate-confetti {
+  animation: confetti-fall 1.6s ease-out infinite;
+}
+
+.pb-safe {
+  padding-bottom: max(0.5rem, env(safe-area-inset-bottom));
+}
+
+.pt-safe {
+  padding-top: max(0.5rem, env(safe-area-inset-top));
+}
+
+.board-25d-stage {
+  perspective: 900px;
+  perspective-origin: 50% 42%;
+}
+
+.board-25d-tilt {
+  transform: rotateX(38deg) scale(0.9);
+  transform-style: preserve-3d;
+  transition: transform 0.35s cubic-bezier(0.16, 1, 0.3, 1);
+  will-change: transform;
+}
+
+.board-25d-flat {
+  transform: rotateX(0deg) scale(1);
+  transform-style: flat;
+  transition: transform 0.35s cubic-bezier(0.16, 1, 0.3, 1);
+  will-change: transform;
+}
+
+.piece-plane-3d {
+  transform-style: preserve-3d;
+}
+
+/* Tall upright standing pieces (Chess, Ludo pawns) counter-rotated to face player vertically */
+.piece-stand-3d {
+  transform-style: preserve-3d;
+  transform-origin: center 86%;
+  transform: rotateX(-38deg) translateZ(14px);
+  transition: transform 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.piece-stand-3d-selected {
+  transform: rotateX(-38deg) translateZ(34px) translateY(-6px) scale(1.08);
+}
+
+/* Medium-height raised pieces (Cowrie shells, River pebbles, Dama discs) */
+.piece-stand-low-3d {
+  transform-style: preserve-3d;
+  transform-origin: center 78%;
+  transform: rotateX(-26deg) translateZ(10px);
+  transition: transform 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.piece-stand-low-3d-selected {
+  transform: rotateX(-26deg) translateZ(26px) translateY(-5px) scale(1.09);
+}
+
+/* Realistic Studio Chess Table View (elevated camera angle showing all 64 squares & full rank-1 bases) */
+.chess-stage-48 {
+  perspective: 980px;
+  perspective-origin: 50% 34%;
+}
+
+.chess-tilt-48 {
+  transform: rotateX(28deg) scale(0.95) translateY(-2%);
+  transform-style: preserve-3d;
+  transition: transform 0.35s cubic-bezier(0.16, 1, 0.3, 1);
+  will-change: transform;
+}
+
+.chess-piece-stand-48 {
+  transform-style: preserve-3d;
+  transform-origin: center 92%;
+  transform: translateZ(14px) rotateX(-28deg);
+  transition: transform 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.chess-piece-stand-48-selected {
+  transform: translateZ(30px) rotateX(-28deg) translateY(-6px) scale(1.08);
+}
+
+/* Crisp-to-soft angled studio cast shadow thrown to the lower-right from upper-left key light */
+.chess-piece-shadow {
+  position: absolute;
+  pointer-events: none;
+  border-radius: 9999px;
+  background: radial-gradient(
+    ellipse at 32% 52%,
+    rgba(22, 11, 3, 0.72) 0%,
+    rgba(22, 11, 3, 0.42) 44%,
+    rgba(22, 11, 3, 0.14) 70%,
+    rgba(22, 11, 3, 0) 88%
+  );
+  transform: translate(22%, -8%) rotate(-18deg) skewX(-36deg) scaleY(0.54);
+  filter: blur(1.8px);
+}
+
+/* Long soft shadow cast diagonally behind each upright piece onto the board surface */
+.piece-cast-shadow {
+  position: absolute;
+  pointer-events: none;
+  border-radius: 9999px;
+  background: radial-gradient(ellipse at center, rgba(0, 0, 0, 0.58) 0%, rgba(0, 0, 0, 0.28) 52%, rgba(0, 0, 0, 0) 78%);
+  transform: translate(12%, -38%) skewX(-28deg) scaleY(0.75);
+  filter: blur(2px);
+}
+
+.piece-cast-shadow-tall {
+  position: absolute;
+  pointer-events: none;
+  border-radius: 9999px;
+  background: radial-gradient(ellipse at center, rgba(0, 0, 0, 0.6) 0%, rgba(0, 0, 0, 0.3) 55%, rgba(0, 0, 0, 0) 80%);
+  transform: translate(16%, -52%) skewX(-32deg) scaleY(0.9);
+  filter: blur(2.5px);
+}
+
+@keyframes seega-pit-glow {
+  0%, 100% {
+    box-shadow:
+      inset 0 6px 12px rgba(90, 52, 8, 0.45),
+      inset 0 0 0 3px #FFF3B0,
+      0 0 12px rgba(255, 214, 92, 0.85),
+      0 0 24px rgba(242, 184, 52, 0.52);
+  }
+  50% {
+    box-shadow:
+      inset 0 4px 10px rgba(130, 82, 12, 0.35),
+      inset 0 0 0 3.5px #FFFFFF,
+      0 0 18px rgba(255, 232, 130, 1),
+      0 0 32px rgba(246, 200, 68, 0.78);
+  }
+}
+
+.seega-pit-glow {
+  animation: seega-pit-glow 1.15s ease-in-out infinite;
+}
+
+@keyframes check-pulse {
+  0%, 100% {
+    box-shadow:
+      inset 0 0 0 3px #FF6B6B,
+      inset 0 0 18px rgba(255, 45, 45, 0.85),
+      0 0 14px rgba(239, 68, 68, 0.78);
+  }
+  50% {
+    box-shadow:
+      inset 0 0 0 4px #FFD1D1,
+      inset 0 0 26px rgba(255, 25, 25, 1),
+      0 0 24px rgba(255, 60, 60, 0.95);
+  }
+}
+
+.animate-check-pulse {
+  animation: check-pulse 1s ease-in-out infinite;
+}
+
+@keyframes ludo-pawn-pulse {
+  0%, 100% {
+    transform: scale(0.96);
+    opacity: 0.72;
+    box-shadow: 0 0 8px rgba(255, 224, 115, 0.72), 0 0 18px rgba(244, 198, 66, 0.45);
+  }
+  50% {
+    transform: scale(1.16);
+    opacity: 1;
+    box-shadow: 0 0 14px rgba(255, 240, 150, 1), 0 0 28px rgba(246, 206, 82, 0.85);
+  }
+}
+
+.ludo-pawn-pulse {
+  animation: ludo-pawn-pulse 1.05s ease-in-out infinite;
+}
+
+@keyframes ludo-die-hop {
+  0% {
+    transform: translateY(0) scale(1);
+  }
+  35% {
+    transform: translateY(-10px) scale(1.08);
+  }
+  70% {
+    transform: translateY(2px) scale(0.96);
+  }
+  100% {
+    transform: translateY(0) scale(1);
+  }
+}
+
+.ludo-die-hop {
+  animation: ludo-die-hop 0.56s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@keyframes ludo-die-roll {
+  0% {
+    transform: translateY(0) rotate(0deg) scale(1);
+  }
+  18% {
+    transform: translateY(-9px) rotate(-18deg) scale(1.07);
+  }
+  38% {
+    transform: translateY(-5px) rotate(16deg) scale(1.04);
+  }
+  58% {
+    transform: translateY(-10px) rotate(-11deg) scale(1.06);
+  }
+  78% {
+    transform: translateY(2px) rotate(7deg) scale(0.97);
+  }
+  100% {
+    transform: translateY(0) rotate(0deg) scale(1);
+  }
+}
+
+.ludo-die-roll {
+  animation: ludo-die-roll 0.46s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@keyframes ludo-die-ready-glow {
+  0%, 100% {
+    box-shadow:
+      0 0 0 2px rgba(246, 211, 101, 0.55),
+      0 0 14px rgba(212, 175, 55, 0.38),
+      inset 0 2px 8px rgba(0, 0, 0, 0.58);
+  }
+  50% {
+    box-shadow:
+      0 0 0 3px rgba(255, 238, 150, 0.95),
+      0 0 24px rgba(245, 205, 86, 0.78),
+      inset 0 2px 8px rgba(0, 0, 0, 0.45);
+  }
+}
+
+.ludo-die-ready-glow {
+  animation: ludo-die-ready-glow 1.25s ease-in-out infinite;
+}
+
+@keyframes ludo-pawn-hop {
+  0% {
+    transform: translateY(-10px) scale(1.1);
+  }
+  55% {
+    transform: translateY(1px) scale(0.97);
+  }
+  100% {
+    transform: translateY(0) scale(1);
+  }
+}
+
+.ludo-pawn-hop {
+  animation: ludo-pawn-hop 0.15s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@keyframes voice-wave-expand {
+  0% {
+    transform: scale(1);
+    opacity: 0.85;
+  }
+  100% {
+    transform: scale(1.52);
+    opacity: 0;
+  }
+}
+
+.voice-wave-ring {
+  animation: voice-wave-expand 1.2s cubic-bezier(0.16, 1, 0.3, 1) infinite;
+}
+
+.voice-wave-ring-delayed {
+  animation: voice-wave-expand 1.2s cubic-bezier(0.16, 1, 0.3, 1) 0.45s infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-splash-fill,
+  .animate-fade-in-up,
+  .animate-pop-in,
+  .animate-piece-drop,
+  .seega-pit-glow,
+  .animate-check-pulse,
+  .ludo-pawn-pulse,
+  .ludo-die-hop,
+  .ludo-die-roll,
+  .ludo-die-ready-glow,
+  .ludo-pawn-hop,
+  .voice-wave-ring,
+  .voice-wave-ring-delayed {
+    animation-duration: 0.01ms !important;
+  }
+  .board-25d-tilt,
+  .board-25d-flat,
+  .piece-stand-3d,
+  .piece-stand-low-3d {
+    transition-duration: 0.01ms !important;
+  }
+}

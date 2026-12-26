@@ -1,0 +1,123 @@
+import { Coins, WifiOff } from 'lucide-react';
+import { GAMES_LIST, type GameId } from '../types/games';
+import { sfx } from '../utils/sound';
+import { BrandLogo, GameEmblem } from './icons/GameEmblems';
+
+interface HomeViewProps {
+  coins: number;
+  onOpenShop: () => void;
+  onSelectGame: (gameId: GameId) => void;
+}
+
+const SUDANESE_IDS = new Set<GameId>(['seega', 'safarjat', 'kalb_tafar']);
+
+export function HomeView({
+  coins,
+  onOpenShop,
+  onSelectGame,
+}: HomeViewProps) {
+  const sudaneseGames = GAMES_LIST.filter((g) => SUDANESE_IDS.has(g.id));
+  const classicGames = GAMES_LIST.filter((g) => !SUDANESE_IDS.has(g.id));
+
+  return (
+    <div className="min-h-full heritage-surface-pattern pb-24">
+      <div className="mx-auto max-w-5xl px-4 pt-safe sm:px-6">
+        {/* Clean compact header with live Coin Balance */}
+        <header className="flex items-center justify-between gap-3 py-4">
+          <div className="flex items-center gap-3 min-w-0">
+            <BrandLogo size={40} />
+            <h1 className="text-xl sm:text-2xl font-extrabold text-[#F5EFE0] whitespace-nowrap truncate">
+              مجلس الألعاب
+            </h1>
+          </div>
+
+          <div className="flex items-center gap-3 shrink-0">
+            <button
+              type="button"
+              onClick={() => {
+                sfx.tap();
+                onOpenShop();
+              }}
+              aria-label="الرصيد وفتح المتجر"
+              className="flex items-center gap-1.5 rounded-xl bg-[#0D3627] border border-[#D4AF37]/35 px-3 py-1.5 text-sm font-extrabold text-[#F5DC84] tabular-nums hover:border-[#F5DC84] transition-colors"
+            >
+              <Coins className="h-4 w-4 text-[#D4AF37]" aria-hidden="true" />
+              <span>{coins}</span>
+            </button>
+
+            <div className="hidden sm:flex items-center gap-1.5 text-xs font-semibold text-[#C9D6CE] whitespace-nowrap">
+              <WifiOff className="h-3.5 w-3.5 text-[#D4AF37]" aria-hidden="true" />
+              <span>أوفلاين</span>
+            </div>
+          </div>
+        </header>
+
+        {/* Featured Sudanese Heritage Games — tapping any game opens the Pre-Game Setup flow */}
+        <section aria-label="الألعاب السودانية الشعبية" className="mb-6 pt-1">
+          <div className="mb-3 flex items-center gap-2 text-xs font-bold text-[#E8CA68]">
+            <span>ألعاب سودانية شعبية</span>
+            <span className="h-px flex-1 bg-[#D4AF37]/20" aria-hidden="true" />
+          </div>
+          <div className="grid grid-cols-3 gap-2.5 sm:gap-4">
+            {sudaneseGames.map((game) => (
+              <button
+                key={game.id}
+                type="button"
+                onClick={() => {
+                  sfx.tap();
+                  onSelectGame(game.id);
+                }}
+                className="group flex flex-col items-center justify-center gap-2.5 rounded-2xl bg-gradient-to-b from-[#134A35] to-[#0B2F21] px-2.5 py-4 sm:p-5 text-center border border-[#D4AF37]/40 shadow-[0_10px_24px_rgba(0,0,0,0.34)] transition-all duration-150 hover:border-[#F5DC84] hover:from-[#17583F] active:scale-[0.97] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#D4AF37]"
+              >
+                <div className="transition-transform duration-150 group-hover:-translate-y-0.5 group-hover:scale-105">
+                  <GameEmblem gameId={game.id} size={96} />
+                </div>
+                <div className="space-y-0.5">
+                  <h2 className="text-sm sm:text-lg font-extrabold text-[#F5EFE0] leading-tight">
+                    {game.name}
+                  </h2>
+                  <p className="hidden sm:block text-xs font-medium text-[#D2C28F]">
+                    {game.shortTag}
+                  </p>
+                </div>
+              </button>
+            ))}
+          </div>
+        </section>
+
+        {/* Classic World Board Games */}
+        <section aria-label="الألعاب الكلاسيكية">
+          <div className="mb-3 flex items-center gap-2 text-xs font-bold text-[#B8C8BE]">
+            <span>ألعاب كلاسيكية</span>
+            <span className="h-px flex-1 bg-[#D4AF37]/15" aria-hidden="true" />
+          </div>
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 sm:gap-4">
+            {classicGames.map((game) => (
+              <button
+                key={game.id}
+                type="button"
+                onClick={() => {
+                  sfx.tap();
+                  onSelectGame(game.id);
+                }}
+                className="group flex flex-col items-center justify-center gap-2.5 rounded-2xl bg-[#0D3627] p-4 text-center border border-[#D4AF37]/20 shadow-[0_8px_18px_rgba(0,0,0,0.28)] transition-all duration-150 hover:border-[#D4AF37]/65 hover:bg-[#114230] active:scale-[0.97] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#D4AF37]"
+              >
+                <div className="transition-transform duration-150 group-hover:-translate-y-0.5 group-hover:scale-105">
+                  <GameEmblem gameId={game.id} size={86} />
+                </div>
+                <div className="space-y-0.5">
+                  <h2 className="text-base font-extrabold text-[#F5EFE0] leading-tight">
+                    {game.name}
+                  </h2>
+                  <p className="text-xs font-medium text-[#B8C8BE]">
+                    {game.shortTag}
+                  </p>
+                </div>
+              </button>
+            ))}
+          </div>
+        </section>
+      </div>
+    </div>
+  );
+}
