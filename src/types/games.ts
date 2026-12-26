@@ -48,7 +48,17 @@ export const GAME_LEVELS_12: LevelInfo[] = [
   { level: 12, title: 'المعلم الكبير', rewardCoins: 80 },
 ];
 
-export const LEVEL_BASED_GAMES = new Set<GameId>(['seega', 'chess']);
+export const LEVEL_BASED_GAMES = new Set<GameId>([
+  'seega',
+  'safarjat',
+  'kalb_tafar',
+  'chess',
+  'dama',
+  'ludo',
+  'connect4',
+  'backgammon',
+  'hareeg',
+]);
 
 export const AUTO_TAUNT_BY_SECONDS: Record<number, string> = {
   40: 'يا زول ما تلعب!',

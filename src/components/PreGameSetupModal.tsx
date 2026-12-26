@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { ArrowRight, Check, Cpu, Globe, Play, Users, X } from 'lucide-react';
 import {
   AI_DIFFICULTIES,
+  GAME_LEVELS_12,
   GAMES_MAP,
   PIECE_THEMES,
   type AiDifficulty,
@@ -15,6 +16,7 @@ import { GameEmblem } from './icons/GameEmblems';
 interface PreGameSetupModalProps {
   gameId: GameId | null;
   initialDifficulty: AiDifficulty;
+  initialSelectedLevel: number;
   initialLudoPlayerCount: 2 | 3 | 4;
   initialLudoPlayerColor: LudoPlayerNum;
   initialPlayerName: string;
@@ -29,6 +31,8 @@ interface PreGameSetupModalProps {
     ludoPlayerColor: LudoPlayerNum;
     playerNames: string[];
     pieceThemeId: PieceThemeId;
+    selectedLevel: number;
+    aiTimerEnabled: boolean;
   }) => void;
 }
 
@@ -62,6 +66,7 @@ const COLOR_HEX_BY_PLAYER: Record<LudoPlayerNum, string> = {
 export function PreGameSetupModal({
   gameId,
   initialDifficulty,
+  initialSelectedLevel,
   initialLudoPlayerCount,
   initialLudoPlayerColor,
   initialPlayerName,
@@ -72,6 +77,8 @@ export function PreGameSetupModal({
 }: PreGameSetupModalProps) {
   const [step, setStep] = useState<SetupStep>('mode');
   const [difficulty, setDifficulty] = useState<AiDifficulty>(initialDifficulty);
+  const [selectedLevel, setSelectedLevel] = useState(initialSelectedLevel);
+  const [aiTimerEnabled, setAiTimerEnabled] = useState(false);
   const [playerCount, setPlayerCount] = useState<2 | 3 | 4>(initialLudoPlayerCount);
   const [playerColor, setPlayerColor] = useState<LudoPlayerNum>(initialLudoPlayerColor);
   const [playerNames, setPlayerNames] = useState<string[]>([
@@ -86,12 +93,14 @@ export function PreGameSetupModal({
     if (gameId) {
       setStep('mode');
       setDifficulty(initialDifficulty);
+      setSelectedLevel(initialSelectedLevel);
+      setAiTimerEnabled(false);
       setPlayerCount(initialLudoPlayerCount);
       setPlayerColor(initialLudoPlayerColor);
       setPlayerNames([initialPlayerName, 'اللاعب الثاني', 'اللاعب الثالث', 'اللاعب الرابع']);
       setPieceThemeId(initialPieceThemeId);
     }
-  }, [gameId, initialDifficulty, initialLudoPlayerCount, initialLudoPlayerColor, initialPlayerName, initialPieceThemeId]);
+  }, [gameId, initialDifficulty, initialSelectedLevel, initialLudoPlayerCount, initialLudoPlayerColor, initialPlayerName, initialPieceThemeId]);
 
   if (!gameId) return null;
 
@@ -122,6 +131,8 @@ export function PreGameSetupModal({
       ludoPlayerColor: isLudo ? playerColor : 1,
       playerNames: [playerNames[0] || initialPlayerName, 'الكمبيوتر'],
       pieceThemeId,
+      selectedLevel,
+      aiTimerEnabled,
     });
   };
 
@@ -135,6 +146,8 @@ export function PreGameSetupModal({
       ludoPlayerColor: isLudo ? playerColor : 1,
       playerNames: playerNames.slice(0, isLudo ? playerCount : 2),
       pieceThemeId,
+      selectedLevel,
+      aiTimerEnabled: false,
     });
   };
 
@@ -387,6 +400,43 @@ export function PreGameSetupModal({
             <div className="flex flex-col gap-3.5 px-5 pb-6 pt-2">
               {isLudo && renderColorPicker('اختر لونك المفضل')}
               {renderMatchSettings(1)}
+
+              <div className="rounded-2xl border border-[#D4AF37]/25 bg-[#082419]/70 p-2.5">
+                <div className="mb-2 flex items-center justify-between px-1">
+                  <span className="text-xs font-extrabold text-[#E8CA68]">مستويات الذكاء الاصطناعي</span>
+                  <span className="text-[10px] font-bold text-[#AFC2B7]">من مبتدئ إلى المعلم الكبير</span>
+                </div>
+                <div className="grid grid-cols-4 gap-1.5">
+                  {GAME_LEVELS_12.map((lv) => (
+                    <button
+                      key={lv.level}
+                      type="button"
+                      onClick={() => {
+                        sfx.tap();
+                        setSelectedLevel(lv.level);
+                      }}
+                      className={`rounded-xl border px-1 py-2 text-center transition-all ${
+                        selectedLevel === lv.level
+                          ? 'border-[#FFF0A6] bg-[#D4AF37] text-[#0A2E20]'
+                          : 'border-[#D4AF37]/20 bg-[#0E3627] text-[#D8E4DE]'
+                      }`}
+                    >
+                      <span className="block text-[10px] font-black tabular-nums">{lv.level}</span>
+                      <span className="block truncate text-[9px] font-bold">{lv.title}</span>
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <label className="flex items-center justify-between rounded-2xl border border-[#D4AF37]/25 bg-[#082419]/70 px-3 py-2.5 text-xs font-bold text-[#DCE9E2]">
+                <span>تفعيل مؤقت 50 ثانية ضد الكمبيوتر</span>
+                <input
+                  type="checkbox"
+                  checked={aiTimerEnabled}
+                  onChange={(event) => setAiTimerEnabled(event.target.checked)}
+                  className="accent-[#D4AF37]"
+                />
+              </label>
 
               <div className="flex flex-col gap-2">
                 {AI_DIFFICULTIES.map((d) => {

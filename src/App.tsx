@@ -95,14 +95,15 @@ export default function App() {
   const [pieceThemeId, setPieceThemeId] = useState<PieceThemeId>(() => loadPieceTheme());
   const [is3DView, setIs3DView] = useState<boolean>(() => loadIs3DView());
   const [aiDifficulty, setAiDifficulty] = useState<AiDifficulty>(() => loadAiDifficulty());
-  const [selectedLevels, setSelectedLevels] = useState<Record<string, number>>(() => ({
-    seega: loadSelectedLevel('seega'),
-    chess: loadSelectedLevel('chess'),
-  }));
-  const [completedLevels, setCompletedLevels] = useState<Record<string, number[]>>(() => ({
-    seega: loadCompletedLevels('seega'),
-    chess: loadCompletedLevels('chess'),
-  }));
+  const [aiTimerEnabled, setAiTimerEnabled] = useState(false);
+  const [selectedLevels, setSelectedLevels] = useState<Record<string, number>>(() => {
+    const ids: GameId[] = ['seega','safarjat','kalb_tafar','chess','dama','ludo','connect4','backgammon','hareeg'];
+    return Object.fromEntries(ids.map((id) => [id, loadSelectedLevel(id)]));
+  });
+  const [completedLevels, setCompletedLevels] = useState<Record<string, number[]>>(() => {
+    const ids: GameId[] = ['seega','safarjat','kalb_tafar','chess','dama','ludo','connect4','backgammon','hareeg'];
+    return Object.fromEntries(ids.map((id) => [id, loadCompletedLevels(id)]));
+  });
   const [coins, setCoins] = useState<number>(() => loadCoins());
   const [hints, setHints] = useState<number>(() => loadHints());
   const [muted, setMuted] = useState<boolean>(() => {
@@ -568,6 +569,9 @@ export default function App() {
           <PreGameSetupModal
             gameId={setupGameId}
             initialDifficulty={aiDifficulty}
+            initialSelectedLevel={
+              setupGameId ? (selectedLevels[setupGameId] ?? 1) : 1
+            }
             initialLudoPlayerCount={ludoPlayerCount}
             initialLudoPlayerColor={ludoPlayerColor}
             initialPlayerName={playerName}
@@ -586,6 +590,8 @@ export default function App() {
               ludoPlayerColor: col,
               playerNames,
               pieceThemeId: selectedPieceTheme,
+              selectedLevel,
+              aiTimerEnabled: aiTimerEnabledForMatch,
             }) => {
               handleModeChange(chosenMode);
               handleDifficultyChange(difficulty);
@@ -594,6 +600,8 @@ export default function App() {
               setMatchPlayerNames(playerNames);
               handlePlayerNameChange(playerNames[0] || playerName);
               handleThemeChange(selectedPieceTheme);
+              handleSelectLevel(chosenId, selectedLevel);
+              setAiTimerEnabled(aiTimerEnabledForMatch);
               setSetupGameId(null);
               openOfflineGame(chosenId);
             }}
@@ -619,6 +627,7 @@ export default function App() {
           is3DView={is3DView}
           muted={muted}
           tauntMuted={tauntMuted}
+          aiTimerEnabled={aiTimerEnabled}
           onModeChange={handleModeChange}
           onDifficultyChange={handleDifficultyChange}
           onSelectLevel={handleSelectLevel}

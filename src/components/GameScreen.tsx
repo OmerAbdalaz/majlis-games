@@ -102,6 +102,7 @@ import {
   applyHareegMove,
   drawHareegCard,
   getHareegBestMove,
+  getValidHareegCards,
   passHareegTurn,
   type HareegCard,
   type HareegColor,
@@ -109,12 +110,17 @@ import {
 } from '../games/hareeg';
 import {
   pickCheckersAiMove,
+  pickCheckersLevelMove,
   pickChessAiMove,
   pickChessLevelMove,
   pickConnect4AiCol,
+  pickConnect4LevelCol,
   pickKalbAiMove,
+  pickKalbLevelMove,
   pickLudoAiToken,
+  pickLudoLevelToken,
   pickSafarjatAiMove,
+  pickSafarjatLevelMove,
   pickSeegaAiMove,
   pickSeegaLevelMove,
 } from '../games/aiDifficulty';
@@ -145,6 +151,7 @@ interface GameScreenProps {
   is3DView: boolean;
   muted: boolean;
   tauntMuted?: boolean;
+  aiTimerEnabled?: boolean;
   onlineRoom?: ActiveOnlineRoom | null;
   incomingTaunt?: OnlineTauntEvent | null;
   incomingVoice?: OnlineVoiceEvent | null;
@@ -228,6 +235,7 @@ export function GameScreen({
   is3DView,
   muted,
   tauntMuted = false,
+  aiTimerEnabled = false,
   onlineRoom,
   incomingTaunt,
   incomingVoice,
@@ -268,7 +276,8 @@ export function GameScreen({
   };
   const activeSkin = findGameSkin(gameId, equippedSkinId);
   const theme = skinToPieceTheme(activeSkin, PIECE_THEMES_MAP[pieceThemeId]);
-  const isFriendMode = mode === 'local' || isOnline;
+  const isFriendMode =
+    mode === 'local' || isOnline || (mode === 'ai' && aiTimerEnabled);
   const usesLevelSystem = LEVEL_BASED_GAMES.has(gameId) && !isOnline && mode === 'ai';
   const currentLevelInfo =
     GAME_LEVELS_12[Math.max(0, Math.min(11, selectedLevel - 1))] ?? GAME_LEVELS_12[0];
@@ -489,6 +498,10 @@ export function GameScreen({
         }
       } else {
         window.setTimeout(() => sfx.lose(), 160);
+        window.setTimeout(() => {
+          sfx.taunt('ضحك طعرسة سودانية على الخسارة');
+          triggerTauntBubble('ضحك طعرسة سودانية!', undefined, false);
+        }, 850);
       }
       onMatchEnd?.(gameId, mode, won ? 'win' : 'loss');
     }
@@ -507,6 +520,7 @@ export function GameScreen({
     onAwardCoins,
     onCompleteLevel,
     onRoundCompleted,
+    triggerTauntBubble,
   ]);
 
   const commitState = useCallback(
@@ -657,11 +671,11 @@ export function GameScreen({
         }
       } else if (gameId === 'safarjat') {
         const st = localState as SafarjatState;
-        const m = pickSafarjatAiMove(st, aiDifficulty);
+        const m = pickSafarjatLevelMove(st, selectedLevel);
         if (m) next = applySafarjatMove(st, m);
       } else if (gameId === 'kalb_tafar') {
         const st = localState as KalbTafarState;
-        const m = pickKalbAiMove(st, aiDifficulty);
+        const m = pickKalbLevelMove(st, selectedLevel);
         if (m) {
           isCapture = Boolean(m.captured);
           next = applyKalbMove(st, m);
@@ -676,7 +690,7 @@ export function GameScreen({
         }
       } else if (gameId === 'dama') {
         const st = localState as CheckersState;
-        const m = pickCheckersAiMove(st, aiDifficulty);
+        const m = pickCheckersLevelMove(st, selectedLevel);
         if (m) {
           isCapture = Boolean(m.captured);
           next = applyCheckersMove(st, m);
@@ -704,7 +718,7 @@ export function GameScreen({
           setAiThinking(false);
           return;
         } else {
-          const tk = pickLudoAiToken(st, aiDifficulty);
+          const tk = pickLudoLevelToken(st, selectedLevel);
           if (tk !== null) {
             animateLudoTokenMove(st, tk, false);
             setAiThinking(false);
@@ -715,7 +729,7 @@ export function GameScreen({
         }
       } else if (gameId === 'connect4') {
         const st = localState as Connect4State;
-        const c = pickConnect4AiCol(st, aiDifficulty);
+        const c = pickConnect4LevelCol(st, selectedLevel);
         if (c !== null) next = applyConnect4Move(st, c);
       } else if (gameId === 'backgammon') {
         const st = localState as BackgammonState;
@@ -730,12 +744,25 @@ export function GameScreen({
             return;
           }
         } else {
-          const move = getBackgammonBestMove(st);
+          const moves = getBackgammonValidMoves(st);
+          const randomChance = [0.82,0.68,0.55,0.43,0.34,0.27,0.20,0.14,0.09,0.05,0.02,0][Math.max(0, Math.min(11, selectedLevel - 1))];
+          const move = Math.random() < randomChance
+            ? moves[Math.floor(Math.random() * moves.length)] ?? null
+            : getBackgammonBestMove(st);
           if (move) next = applyBackgammonMove(st, move);
         }
       } else if (gameId === 'hareeg') {
         const st = localState as HareegState;
-        const best = getHareegBestMove(st);
+        const lvChance = [0.82,0.68,0.55,0.43,0.34,0.27,0.20,0.14,0.09,0.05,0.02,0][Math.max(0, Math.min(11, selectedLevel - 1))];
+        const validCards = getValidHareegCards(st);
+        const randomCard = validCards.length
+          ? validCards[Math.floor(Math.random() * validCards.length)]
+          : null;
+        const best = Math.random() < lvChance
+          ? randomCard
+            ? { card: randomCard, color: randomCard.color ?? st.currentColor }
+            : null
+          : getHareegBestMove(st);
         if (best) {
           isCapture = best.card.value === 'draw2' || best.card.value === 'wildDraw4';
           next = applyHareegMove(st, best.card.id, best.color);
@@ -1281,6 +1308,23 @@ export function GameScreen({
       </header>
 
       {/* Slim online room/voice/timer bar ONLY during live online rooms; offline boards stay 100% clean */}
+      {isFriendMode && !isOnline && (
+        <div className="relative z-30 flex shrink-0 justify-center border-b border-[#D4AF37]/20 bg-[#04231D]/95 py-1">
+          <div
+            aria-label={`الوقت المتبقي ${timeLeft} ثانية`}
+            className={`inline-flex items-center gap-1 rounded-lg border px-3 py-1 text-xs font-extrabold tabular-nums ${
+              timerUrgent
+                ? 'bg-[#6B1414] border-[#FCA5A5] text-[#FEE2E2] animate-pulse'
+                : timerWarn
+                  ? 'bg-[#5E410C] border-[#F5DC84] text-[#FFF0B3]'
+                  : 'bg-[#0E3B2A] border-[#D4AF37]/40 text-[#F5DC84]'
+            }`}
+          >
+            <Clock className="h-3.5 w-3.5" />
+            <span>دورك خلال {String(timeLeft).padStart(2, '0')} ثانية</span>
+          </div>
+        </div>
+      )}
       {isOnline && onlineRoom && (
         <div className="relative z-30 flex shrink-0 flex-col bg-[#04231D]/95 border-b border-[#D4AF37]/20">
           <div className="flex items-center justify-between gap-2 px-3 py-1">

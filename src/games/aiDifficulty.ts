@@ -36,6 +36,13 @@ function chooseByDifficulty<T>(
   return Math.random() < 0.6 ? best ?? pickRandom(valid) : pickRandom(valid);
 }
 
+function chooseByLevel<T>(best: T | null, valid: T[], level: number): T | null {
+  if (valid.length === 0) return best;
+  const lv = Math.max(1, Math.min(12, Math.floor(level)));
+  const randomChance = [0.82, 0.68, 0.55, 0.43, 0.34, 0.27, 0.20, 0.14, 0.09, 0.05, 0.02, 0][lv - 1];
+  return Math.random() < randomChance ? pickRandom(valid) : (best ?? pickRandom(valid));
+}
+
 export function pickSeegaAiMove(state: SeegaState, difficulty: AiDifficulty): SeegaMove | null {
   return chooseByDifficulty(getSeegaBestMove(state), getSeegaValidMoves(state), difficulty);
 }
@@ -50,6 +57,26 @@ export function pickSeegaLevelMove(state: SeegaState, level: number): SeegaMove 
     noise: noiseByLevel[lv - 1],
     lookahead: lv >= 8,
   });
+}
+
+export function pickSafarjatLevelMove(state: SafarjatState, level: number): SafarjatMove | null {
+  return chooseByLevel(getSafarjatBestMove(state), getSafarjatValidMoves(state), level);
+}
+
+export function pickKalbLevelMove(state: KalbTafarState, level: number): KalbMove | null {
+  return chooseByLevel(getKalbBestMove(state), getKalbValidMoves(state), level);
+}
+
+export function pickCheckersLevelMove(state: CheckersState, level: number): CheckersMove | null {
+  return chooseByLevel(getCheckersBestMove(state), getCheckersValidMoves(state), level);
+}
+
+export function pickLudoLevelToken(state: LudoState, level: number): number | null {
+  return chooseByLevel(getLudoBestToken(state), getLudoValidTokens(state), level);
+}
+
+export function pickConnect4LevelCol(state: Connect4State, level: number): number | null {
+  return chooseByLevel(getConnect4BestCol(state), getC4ValidCols(state), level);
 }
 
 export function pickSafarjatAiMove(

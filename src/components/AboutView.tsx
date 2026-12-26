@@ -113,6 +113,12 @@ export function AboutView() {
               <h2 className="text-lg font-extrabold text-[#F5EFE0] pt-1">
                 رسالة المطور
               </h2>
+              <p className="text-sm font-black text-[#FFF0B3]">
+                المطور: عمر عبد العزيز عبد الله الوسيلة
+              </p>
+              <p dir="rtl" className="text-sm font-extrabold text-[#E8CA68]">
+                اللهم صلِّ وسلم على نبينا محمد ﷺ
+              </p>
               <p className="text-xs sm:text-sm font-medium leading-relaxed text-[#D2E0D8]">
                 صُمّم تطبيق «مجلس الألعاب» ليكون بيتاً جامعاً لأجمل الألعاب السودانية التراثية
                 والكلاسيكية العالمية، بأسلوب عملي مريح يعمل بدون إنترنت ويحفظ ذكريات الجلسات الطيبة.
@@ -145,10 +151,10 @@ export function AboutView() {
           </div>
         </section>
 
-        {/* Heritage History Section for All 7 Games */}
+        {/* Heritage History Section */}
         <section aria-label="تراثنا وتاريخ الألعاب السبعة">
           <div className="mb-3.5 flex items-center gap-2 text-xs font-extrabold text-[#E8CA68]">
-            <span>موسوعة تراث الألعاب السبعة في السودان</span>
+            <span>تاريخ الألعاب في السودان</span>
             <span className="h-px flex-1 bg-[#D4AF37]/25" aria-hidden="true" />
           </div>
 
