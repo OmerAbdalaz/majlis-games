@@ -12,6 +12,8 @@ const ALL_GAME_IDS: GameId[] = [
   'dama',
   'ludo',
   'connect4',
+  'backgammon',
+  'hareeg',
 ];
 
 const KEYS = {
@@ -342,6 +344,8 @@ export function computeStatsByGame(history: MatchRecord[]): Record<GameId, GameS
     dama: { played: 0, wins: 0, losses: 0, draws: 0 },
     ludo: { played: 0, wins: 0, losses: 0, draws: 0 },
     connect4: { played: 0, wins: 0, losses: 0, draws: 0 },
+    backgammon: { played: 0, wins: 0, losses: 0, draws: 0 },
+    hareeg: { played: 0, wins: 0, losses: 0, draws: 0 },
   };
   for (const r of history) {
     if (!base[r.gameId]) continue;

@@ -175,6 +175,39 @@ function Connect4Icon3D({ size }: { size: number }) {
   );
 }
 
+function HareegIcon({ size }: { size: number }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 120 120" fill="none" aria-label="لعبة الحريق">
+      <rect width="120" height="120" rx="18" fill="#082419" />
+      <rect x="25" y="25" width="47" height="66" rx="8" fill="#A51F32" stroke="#F5DC84" strokeWidth="3" transform="rotate(-12 25 25)" />
+      <rect x="49" y="28" width="47" height="66" rx="8" fill="#F5EFE0" stroke="#D4AF37" strokeWidth="3" transform="rotate(9 49 28)" />
+      <text x="72" y="72" textAnchor="middle" fill="#A51F32" fontSize="29" fontWeight="900">+4</text>
+      <circle cx="61" cy="51" r="7" fill="#2563EB" />
+      <circle cx="75" cy="48" r="7" fill="#EAB308" />
+      <circle cx="62" cy="65" r="7" fill="#16A34A" />
+    </svg>
+  );
+}
+
+function BackgammonIcon({ size }: { size: number }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 120 120" fill="none" aria-label="لعبة الطاولة">
+      <rect width="120" height="120" rx="18" fill="#082419" />
+      <rect x="17" y="19" width="86" height="82" rx="9" fill="#6B3D20" stroke="#D4AF37" strokeWidth="3" />
+      <rect x="57" y="24" width="6" height="72" fill="#29180E" />
+      {[0, 1, 2].map((i) => (
+        <g key={i}>
+          <path d={`M${26 + i * 10} 28 L${34 + i * 10} 60 L${42 + i * 10} 28Z`} fill={i % 2 ? '#E8CA68' : '#1E5B42'} />
+          <path d={`M${26 + i * 10} 92 L${34 + i * 10} 60 L${42 + i * 10} 92Z`} fill={i % 2 ? '#1E5B42' : '#E8CA68'} />
+        </g>
+      ))}
+      <circle cx="42" cy="47" r="7" fill="#F5EFE0" stroke="#8A6A24" strokeWidth="2" />
+      <circle cx="76" cy="73" r="7" fill="#171717" stroke="#E8CA68" strokeWidth="2" />
+      <circle cx="83" cy="43" r="7" fill="#F5EFE0" stroke="#8A6A24" strokeWidth="2" />
+    </svg>
+  );
+}
+
 export function GameEmblem({ gameId, size = 64 }: { gameId: GameId; size?: number }) {
   const [imgError, setImgError] = useState(false);
   const imgData = ICON_IMAGES[gameId];
@@ -193,6 +226,10 @@ export function GameEmblem({ gameId, size = 64 }: { gameId: GameId; size?: numbe
           onError={() => setImgError(true)}
           className="h-full w-full object-cover"
         />
+      ) : gameId === 'hareeg' ? (
+        <HareegIcon size={size} />
+      ) : gameId === 'backgammon' ? (
+        <BackgammonIcon size={size} />
       ) : (
         <Connect4Icon3D size={size} />
       )}

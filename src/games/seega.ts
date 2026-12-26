@@ -72,7 +72,6 @@ function getCapturesFromLanding(
     const bc = c + dc * 2;
     if (ar < 0 || ar >= 5 || ac < 0 || ac >= 5) continue;
     if (br < 0 || br >= 5 || bc < 0 || bc >= 5) continue;
-    if (ar === 2 && ac === 2) continue; // Center square is safe sanctuary
     if (board[ar][ac] === opp && board[br][bc] === player) {
       captured.push([ar, ac]);
     }
@@ -120,7 +119,7 @@ export function getSeegaValidMoves(state: SeegaState): SeegaMove[] {
     return moves;
   }
 
-  // STRICT RULE: After capturing, ONLY another capturing move with the SAME piece is permitted.
+  // Captures grant another move, but do not force the same piece or another capture.
   if (state.chainFrom) {
     return getSeegaChainCaptureMoves(
       state.board,
@@ -225,7 +224,7 @@ export function applySeegaMove(state: SeegaState, move: SeegaMove): SeegaState |
   if (board[fr][fc] !== state.turn || board[tr][tc] !== 0) return null;
   if (Math.abs(fr - tr) + Math.abs(fc - tc) !== 1) return null;
 
-  // Enforce strict chain rule: must be the same piece AND must capture
+  // Older saved states may still contain a chain; honor it until the chain ends.
   if (state.chainFrom) {
     if (state.chainFrom[0] !== fr || state.chainFrom[1] !== fc) return null;
     const sim = board.map((row) => [...row]);
@@ -239,9 +238,7 @@ export function applySeegaMove(state: SeegaState, move: SeegaMove): SeegaState |
   board[fr][fc] = 0;
   board[tr][tc] = state.turn;
 
-  const captured = getCapturesFromLanding(board, tr, tc, state.turn).filter(
-    ([cr, cc]) => !(cr === 2 && cc === 2),
-  );
+  const captured = getCapturesFromLanding(board, tr, tc, state.turn);
   for (const [cr, cc] of captured) {
     board[cr][cc] = 0;
   }
@@ -249,18 +246,8 @@ export function applySeegaMove(state: SeegaState, move: SeegaMove): SeegaState |
   const counts = countStones(board);
   const opp: PlayerNum = state.turn === 1 ? 2 : 1;
 
-  // Immediate end-of-game: 0 stones OR 1 stone left against 2+ opponent stones (cannot capture alone)
-  if (counts.p1 === 0 || (counts.p1 === 1 && counts.p2 >= 2)) {
-    return {
-      ...state,
-      board,
-      counts,
-      winner: 2,
-      chainFrom: null,
-      lastMove: { from: [fr, fc], to: [tr, tc], captured },
-    };
-  }
-  if (counts.p2 === 0 || (counts.p2 === 1 && counts.p1 >= 2)) {
+  // A player wins as soon as the opponent is reduced to one stone or none.
+  if (state.turn === 1 && counts.p2 <= 1) {
     return {
       ...state,
       board,
@@ -270,30 +257,29 @@ export function applySeegaMove(state: SeegaState, move: SeegaMove): SeegaState |
       lastMove: { from: [fr, fc], to: [tr, tc], captured },
     };
   }
-  if (counts.p1 === 1 && counts.p2 === 1) {
+  if (state.turn === 2 && counts.p1 <= 1) {
     return {
       ...state,
       board,
       counts,
-      winner: 'draw',
+      winner: 2,
       chainFrom: null,
       lastMove: { from: [fr, fc], to: [tr, tc], captured },
     };
   }
-
-  // After capturing, inspect if THIS SAME piece has another CAPTURING move.
-  // If yes -> keep turn with chainFrom = [tr, tc] (only capturing moves allowed).
-  // If no -> turn immediately passes to opponent!
+  // A capture keeps the turn, whether or not the same piece can capture again.
   if (captured.length > 0) {
-    const nextCaptures = getSeegaChainCaptureMoves(board, tr, tc, state.turn);
-    if (nextCaptures.length > 0) {
+    const sameTurnState: SeegaState = {
+      ...state,
+      board,
+      chainFrom: null,
+      counts,
+      noCaptureTurns: 0,
+      lastMove: { from: [fr, fc], to: [tr, tc], captured },
+    };
+    if (getSeegaValidMoves(sameTurnState).length > 0) {
       return {
-        ...state,
-        board,
-        counts,
-        chainFrom: [tr, tc],
-        noCaptureTurns: 0,
-        lastMove: { from: [fr, fc], to: [tr, tc], captured },
+        ...sameTurnState,
       };
     }
   }
@@ -374,7 +360,6 @@ export function getSeegaBestMove(
     let score = (myCount - oppCount) * 20;
     if (next.lastMove) score += next.lastMove.captured.length * 38;
     if (next.chainFrom) score += 28; // Chaining captures is huge
-    if (m.to[0] === 2 && m.to[1] === 2) score += 9; // Center sanctuary safety
     if (next.winner === state.turn) score += 10000;
 
     if (lookahead && !next.winner && next.turn === opp) {

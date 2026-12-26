@@ -54,9 +54,6 @@ export function createSafarjatState(): SafarjatState {
 
 function findWinLine(board: SafarjatCell[], player: PlayerNum): number[] {
   for (const line of WIN_LINES) {
-    // Classic Safarjat rule: cannot win on your own starting row!
-    if (player === 1 && line[0] === 6 && line[1] === 7 && line[2] === 8) continue;
-    if (player === 2 && line[0] === 0 && line[1] === 1 && line[2] === 2) continue;
     if (board[line[0]] === player && board[line[1]] === player && board[line[2]] === player) {
       return [...line];
     }
@@ -128,20 +125,14 @@ function evaluateSafarjat(state: SafarjatState, root: PlayerNum): number {
   else if (state.board[4] === opp) score -= 6;
 
   for (const line of WIN_LINES) {
-    const isP1Start = line[0] === 6 && line[1] === 7 && line[2] === 8;
-    const isP2Start = line[0] === 0 && line[1] === 1 && line[2] === 2;
     let rCount = 0;
     let oCount = 0;
     for (const idx of line) {
       if (state.board[idx] === root) rCount++;
       else if (state.board[idx] === opp) oCount++;
     }
-    if (rCount === 2 && oCount === 0 && !(root === 1 && isP1Start) && !(root === 2 && isP2Start)) {
-      score += 14;
-    }
-    if (oCount === 2 && rCount === 0 && !(opp === 1 && isP1Start) && !(opp === 2 && isP2Start)) {
-      score -= 14;
-    }
+    if (rCount === 2 && oCount === 0) score += 14;
+    if (oCount === 2 && rCount === 0) score -= 14;
   }
   return score;
 }

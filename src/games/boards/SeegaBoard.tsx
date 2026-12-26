@@ -100,7 +100,7 @@ export function SeegaBoard({
       return;
     }
 
-    // 2. Strict chain rule: after a capture, keep focus on the capturing piece
+    // 2. Older chained states keep focus on the capturing piece
     if (state.chainFrom) {
       setSelected(state.chainFrom);
       return;
@@ -138,7 +138,7 @@ export function SeegaBoard({
         ) : state.chainFrom ? (
           <span className="text-[#FFE899]">أكل متتالي! حرّك نفس القطعة للأكل</span>
         ) : (
-          <span>مرحلة التحريك · الوسط (دار الأمان) محمي من الأكل</span>
+          <span>مرحلة التحريك · احصر حجراً بين حجرين لتأكله</span>
         )}
       </div>
 
@@ -231,9 +231,7 @@ export function SeegaBoard({
                     ? 'radial-gradient(circle at 50% 48%, #FFEFA8 0%, #DFB445 55%, #9B6E18 100%)'
                     : isSelected
                       ? 'radial-gradient(circle at 50% 46%, #F6DC8C 0%, #CCA044 58%, #855E17 100%)'
-                      : isCenter
-                        ? 'radial-gradient(circle at 55% 58%, #F8DB8F 0%, #C78F3E 42%, #7D4E1A 78%, #472909 100%)'
-                        : 'radial-gradient(circle at 60% 66%, #E5C182 0%, #B88647 40%, #835522 76%, #502F0E 100%)';
+                      : 'radial-gradient(circle at 60% 66%, #E5C182 0%, #B88647 40%, #835522 76%, #502F0E 100%)';
 
                 const pitShadow = isTarget
                   ? undefined // Handled by animated .seega-pit-glow
@@ -243,9 +241,7 @@ export function SeegaBoard({
                       ? 'inset 0 7px 13px rgba(56, 31, 8, 0.64), 0 0 0 3px #F6D365, 0 0 16px rgba(246, 211, 101, 0.72)'
                       : isLastFrom
                         ? 'inset 0 7px 13px rgba(56, 31, 8, 0.64), 0 0 0 2px rgba(246, 211, 101, 0.65), 0 0 10px rgba(246, 211, 101, 0.4)'
-                        : isCenter
-                          ? 'inset 0 8px 16px rgba(52, 26, 4, 0.76), inset 0 -4px 10px rgba(255, 224, 130, 0.48), 0 0 0 2.5px #F2C962, 0 0 14px rgba(242, 201, 98, 0.52)'
-                          : 'inset 0 8px 14px rgba(46, 24, 5, 0.78), inset 0 2px 4px rgba(34, 16, 2, 0.62), inset 0 -4px 9px rgba(255, 232, 178, 0.44), 0 -1px 1.5px rgba(84, 48, 16, 0.48), 0 1.5px 2.5px rgba(255, 242, 206, 0.52)';
+                        : 'inset 0 8px 14px rgba(46, 24, 5, 0.78), inset 0 2px 4px rgba(34, 16, 2, 0.62), inset 0 -4px 9px rgba(255, 232, 178, 0.44), 0 -1px 1.5px rgba(84, 48, 16, 0.48), 0 1.5px 2.5px rgba(255, 242, 206, 0.52)';
 
                 const isInteractive =
                   !disabled &&
@@ -262,7 +258,7 @@ export function SeegaBoard({
                       isTarget
                         ? `تحريك إلى الحفرة ${r + 1}-${c + 1}`
                         : isCenter
-                          ? 'دار الأمان — محمي من الأكل'
+                          ? 'الحفرة الوسطى'
                           : `حفرة ${r + 1}-${c + 1}`
                     }
                     className={`group relative flex h-full w-full items-center justify-center rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FFF3B0] ${
@@ -290,56 +286,11 @@ export function SeegaBoard({
                       aria-hidden="true"
                       className="pointer-events-none absolute inset-[14%] rounded-full"
                       style={{
-                        border: isCenter
-                          ? '1.5px dashed rgba(242, 208, 130, 0.55)'
-                          : '1px solid rgba(72, 42, 12, 0.24)',
-                        boxShadow: isCenter
-                          ? 'inset 0 2px 5px rgba(45, 22, 4, 0.4)'
-                          : 'inset 0 1.5px 3px rgba(60, 32, 8, 0.22)',
+                        border: '1px solid rgba(72, 42, 12, 0.24)',
+                        boxShadow: 'inset 0 1.5px 3px rgba(60, 32, 8, 0.22)',
                       }}
                     />
 
-                    {/* Center Pit Marking (دار الأمان): Ornate golden 8-pointed rosette & sanctuary badge */}
-                    {isCenter && (
-                      <svg
-                        viewBox="0 0 100 100"
-                        className="pointer-events-none absolute inset-[10%] z-0 opacity-90"
-                        aria-hidden="true"
-                      >
-                        <circle
-                          cx="50"
-                          cy="50"
-                          r="44"
-                          fill="none"
-                          stroke="#FFE89C"
-                          strokeOpacity="0.68"
-                          strokeWidth="3"
-                        />
-                        <rect
-                          x="24"
-                          y="24"
-                          width="52"
-                          height="52"
-                          rx="4"
-                          fill="none"
-                          stroke="#F6D365"
-                          strokeOpacity="0.52"
-                          strokeWidth="2.5"
-                        />
-                        <rect
-                          x="24"
-                          y="24"
-                          width="52"
-                          height="52"
-                          rx="4"
-                          transform="rotate(45 50 50)"
-                          fill="none"
-                          stroke="#F6D365"
-                          strokeOpacity="0.52"
-                          strokeWidth="2.5"
-                        />
-                      </svg>
-                    )}
                     {isCenter && val === 0 && state.phase === 'place' && (
                       <div className="pointer-events-none relative z-10 flex flex-col items-center justify-center">
                         <X
@@ -347,25 +298,9 @@ export function SeegaBoard({
                           strokeWidth={2.8}
                         />
                         <span className="mt-0.5 text-[7px] font-black leading-none text-[#FFF0A8] drop-shadow-[0_1px_1px_rgba(0,0,0,0.9)] sm:text-[8px]">
-                          دار الأمان
+                          الوسط غير متاح
                         </span>
                       </div>
-                    )}
-                    {isCenter && val === 0 && state.phase === 'move' && !isTarget && (
-                      <span
-                        aria-hidden="true"
-                        className="pointer-events-none relative z-10 flex h-[54%] w-[54%] items-center justify-center rounded-full border-2 border-[#FFF0A8] bg-[#663F12]/55 shadow-[0_0_12px_rgba(255,228,132,0.65)]"
-                      >
-                        <span className="text-[7.5px] font-black leading-none text-[#FFF7CC] drop-shadow-[0_1px_1px_rgba(0,0,0,0.9)] sm:text-[8.5px]">
-                          أمان
-                        </span>
-                      </span>
-                    )}
-                    {isCenter && val !== 0 && (
-                      <span
-                        aria-hidden="true"
-                        className="pointer-events-none absolute inset-[5%] z-0 rounded-full border-2 border-[#FFE68C]/95 shadow-[0_0_14px_rgba(255,222,115,0.75)]"
-                      />
                     )}
 
                     {/* Placement hint highlight or target movement pit glowing core */}

@@ -799,30 +799,15 @@ export function Board3DViewport({
         for (let c = 0; c < 5; c++) {
           const x = (c - half) * spacing;
           const z = (r - half) * spacing;
-          const isCenter = isSeega && r === 2 && c === 2;
           const sq = new THREE.Mesh(
             new THREE.BoxGeometry(spacing - 0.06, 0.16, spacing - 0.06),
-            isCenter
-              ? mats.boardFrame
-              : (r + c) % 2 === 0
-                ? mats.felt
-                : mats.squareDark,
+            (r + c) % 2 === 0 ? mats.felt : mats.squareDark,
           );
           sq.position.set(x, 0, z);
           sq.receiveShadow = true;
           sq.userData = { kind: 'cell', r, c } as HitPayload;
           root.add(sq);
           clickables.push(sq);
-
-          // Engraved golden X mark in center sanctuary of Seega
-          if (isCenter) {
-            const barA = new THREE.Mesh(new THREE.BoxGeometry(0.68, 0.05, 0.09), mats.goldTrim);
-            barA.position.set(x, 0.1, z);
-            barA.rotation.y = Math.PI / 4;
-            const barB = barA.clone();
-            barB.rotation.y = -Math.PI / 4;
-            root.add(barA, barB);
-          }
 
           const isSel = selected?.r === r && selected?.c === c;
           const isHint =

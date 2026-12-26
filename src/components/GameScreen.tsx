@@ -90,6 +90,24 @@ import {
   type Connect4State,
 } from '../games/connect4';
 import {
+  applyBackgammonMove,
+  getBackgammonBestMove,
+  getBackgammonValidMoves,
+  passBackgammonTurn,
+  rollBackgammonDice,
+  type BackgammonMove,
+  type BackgammonState,
+} from '../games/backgammon';
+import {
+  applyHareegMove,
+  drawHareegCard,
+  getHareegBestMove,
+  passHareegTurn,
+  type HareegCard,
+  type HareegColor,
+  type HareegState,
+} from '../games/hareeg';
+import {
   pickCheckersAiMove,
   pickChessAiMove,
   pickChessLevelMove,
@@ -107,6 +125,8 @@ import { ChessBoard } from '../games/boards/ChessBoard';
 import { CheckersBoard } from '../games/boards/CheckersBoard';
 import { LudoBoard } from '../games/boards/LudoBoard';
 import { Connect4Board } from '../games/boards/Connect4Board';
+import { BackgammonBoard } from '../games/boards/BackgammonBoard';
+import { HareegBoard } from '../games/boards/HareegBoard';
 
 interface GameScreenProps {
   gameId: GameId;
@@ -479,10 +499,11 @@ export function GameScreen({
   ]);
 
   const commitState = useCallback(
-    (next: unknown, soundType: 'move' | 'capture' | 'castle' = 'move') => {
+    (next: unknown, soundType: 'move' | 'capture' | 'castle' | 'dice' = 'move') => {
       if (!next) return;
       if (soundType === 'capture') sfx.capture();
       else if (soundType === 'castle') sfx.castle();
+      else if (soundType === 'dice') sfx.dice();
       else sfx.moveForGame(gameId);
       clearHint();
 
@@ -598,7 +619,7 @@ export function GameScreen({
     return false;
   }, [ludoHopState, snap.winner, snap.turn, isOnline, onlineRoom, mode, gameId, humanLudoPlayer, aiThinking]);
 
-  // AI turn runner for all 7 offline games with 1-second delay & 12-level Seega/Chess engine
+  // AI turn runner for offline games with 1-second delay & 12-level Seega/Chess engine
   useEffect(() => {
     const humanTurnTarget = gameId === 'ludo' ? humanLudoPlayerLocal : 1;
     if (mode !== 'ai' || isOnline || snap.winner || snap.turn === humanTurnTarget || ludoHopState) {
@@ -655,7 +676,11 @@ export function GameScreen({
           const rolled = rollLudoDie(st);
           sfx.dice();
           if (getLudoValidTokens(rolled).length === 0) {
-            showToast(`${LUDO_PLAYER_META[rolled.turn].name}: النرد ${rolled.die} · لا توجد حركة`);
+            showToast(
+              rolled.forfeitTurn
+                ? `${LUDO_PLAYER_META[rolled.turn].name}: ثلاث ستات متتالية، يفوت الدور`
+                : `${LUDO_PLAYER_META[rolled.turn].name}: النرد ${rolled.die} · لا توجد حركة`,
+            );
             setLudoHopState(rolled);
             ludoHopTimerRef.current = window.setTimeout(() => {
               ludoHopTimerRef.current = null;
@@ -681,6 +706,42 @@ export function GameScreen({
         const st = localState as Connect4State;
         const c = pickConnect4AiCol(st, aiDifficulty);
         if (c !== null) next = applyConnect4Move(st, c);
+      } else if (gameId === 'backgammon') {
+        const st = localState as BackgammonState;
+        if (!st.rolledThisTurn) {
+          const rolled = rollBackgammonDice(st);
+          if (getBackgammonValidMoves(rolled).length === 0) {
+            next = passBackgammonTurn(rolled);
+          } else {
+            sfx.dice();
+            setLocalState(rolled);
+            setAiThinking(false);
+            return;
+          }
+        } else {
+          const move = getBackgammonBestMove(st);
+          if (move) next = applyBackgammonMove(st, move);
+        }
+      } else if (gameId === 'hareeg') {
+        const st = localState as HareegState;
+        const best = getHareegBestMove(st);
+        if (best) {
+          isCapture = best.card.value === 'draw2' || best.card.value === 'wildDraw4';
+          next = applyHareegMove(st, best.card.id, best.color);
+        } else {
+          const drawn = drawHareegCard(st);
+          const drawnBest =
+            drawn.turn === st.turn && drawn.drawnCardId !== null
+              ? getHareegBestMove(drawn)
+              : null;
+          if (drawnBest) {
+            isCapture =
+              drawnBest.card.value === 'draw2' || drawnBest.card.value === 'wildDraw4';
+          }
+          next = drawnBest
+            ? applyHareegMove(drawn, drawnBest.card.id, drawnBest.color)
+            : drawn;
+        }
       }
 
       if (next) {
@@ -733,6 +794,15 @@ export function GameScreen({
       computed = getLudoBestToken(ld);
     } else if (gameId === 'connect4') {
       computed = getConnect4BestCol(state as Connect4State);
+    } else if (gameId === 'backgammon') {
+      const bg = state as BackgammonState;
+      if (!bg.rolledThisTurn) {
+        showToast('ارمِ النرد أولاً');
+        return;
+      }
+      computed = getBackgammonBestMove(bg);
+    } else if (gameId === 'hareeg') {
+      computed = getHareegBestMove(state as HareegState)?.card.id ?? null;
     }
 
     if (computed !== null && computed !== undefined) {
@@ -960,6 +1030,14 @@ export function GameScreen({
         )
         .join(' · ');
     }
+    if (gameId === 'backgammon') {
+      const s = state as BackgammonState;
+      return `${s.off.p1} - ${s.off.p2}`;
+    }
+    if (gameId === 'hareeg') {
+      const s = state as HareegState;
+      return `${s.hands.p1.length} - ${s.hands.p2.length}`;
+    }
     return null;
   }, [gameId, state]);
 
@@ -974,7 +1052,11 @@ export function GameScreen({
     sfx.dice();
     const rolled = rollLudoDie(ld);
     if (getLudoValidTokens(rolled).length === 0) {
-      showToast(`النرد ${rolled.die} · لا توجد حركة متاحة، ينتقل الدور`);
+      showToast(
+        rolled.forfeitTurn
+          ? 'ثلاث ستات متتالية؛ يفوت دورك'
+          : `النرد ${rolled.die} · لا توجد حركة متاحة، ينتقل الدور`,
+      );
       setLudoHopState(rolled);
       ludoHopTimerRef.current = window.setTimeout(() => {
         ludoHopTimerRef.current = null;
@@ -987,6 +1069,24 @@ export function GameScreen({
     }
     if (isOnline) onOnlineStatePush?.(rolled, rolled.turn === 2 ? 2 : 1, null);
     else setLocalState(rolled);
+  };
+
+  const handleBackgammonRoll = () => {
+    if (boardDisabled) return;
+    const current = state as BackgammonState;
+    if (current.rolledThisTurn) return;
+    const rolled = rollBackgammonDice(current);
+    if (getBackgammonValidMoves(rolled).length === 0) {
+      showToast('لا توجد حركة ممكنة، ينتقل الدور');
+      commitState(passBackgammonTurn(rolled), 'dice');
+    } else {
+      commitState(rolled, 'dice');
+    }
+  };
+
+  const handleHareegDraw = () => {
+    if (boardDisabled) return;
+    commitState(drawHareegCard(state as HareegState));
   };
 
   const timerUrgent = timeLeft <= 10;
@@ -1429,6 +1529,35 @@ export function GameScreen({
                 const next = applyConnect4Move(state as Connect4State, col);
                 commitState(next, 'move');
               }}
+            />
+          )}
+
+          {gameId === 'backgammon' && (
+            <BackgammonBoard
+              state={state as BackgammonState}
+              theme={theme}
+              disabled={boardDisabled}
+              hint={hint as BackgammonMove | null}
+              onRoll={handleBackgammonRoll}
+              onMove={(move) => {
+                const next = applyBackgammonMove(state as BackgammonState, move);
+                commitState(next, 'move');
+              }}
+            />
+          )}
+
+          {gameId === 'hareeg' && (
+            <HareegBoard
+              state={state as HareegState}
+              disabled={boardDisabled}
+              skin={activeSkin}
+              onPlay={(card: HareegCard, color?: HareegColor) => {
+                const next = applyHareegMove(state as HareegState, card.id, color);
+                commitState(next, card.value === 'draw2' || card.value === 'wildDraw4' ? 'capture' : 'move');
+              }}
+              onDraw={handleHareegDraw}
+              onPass={() => commitState(passHareegTurn(state as HareegState))}
+              hintCardId={hint as number | null}
             />
           )}
         </div>
@@ -1955,6 +2084,8 @@ export function GameScreen({
                         dama: 'غلبت في لعبة الضامة! لو راجل تعال نافسني 🔥',
                         ludo: 'سبقت وغلبت في الليدو! لو راجل تعال نافسني 🔥',
                         connect4: 'صفيت أربعة وغلبت! لو راجل تعال نافسني 🔥',
+                        backgammon: 'غلبت في لعبة الطاولة! لو راجل تعال نافسني 🔥',
+                        hareeg: 'خلصت أوراقي وغلبت في الحريق السوداني! لو راجل تعال نافسني 🔥',
                       };
                       const base = msgs[gameId];
                       return usesLevelSystem

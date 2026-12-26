@@ -139,14 +139,74 @@ export function getSingleDieMoves(state: BackgammonState, die: number): Backgamm
   return moves;
 }
 
+function applyBackgammonMoveRaw(
+  state: BackgammonState,
+  move: BackgammonMove,
+): Pick<BackgammonState, 'points' | 'bar' | 'off'> {
+  const points = [...state.points];
+  const bar = { ...state.bar };
+  const off = { ...state.off };
+  const player = state.turn;
+
+  if (move.from === 'bar') {
+    if (player === 1) bar.p1 -= 1;
+    else bar.p2 -= 1;
+  } else {
+    points[move.from] += player === 1 ? -1 : 1;
+  }
+
+  if (move.to === 'off') {
+    if (player === 1) off.p1 += 1;
+    else off.p2 += 1;
+  } else {
+    if (player === 1 && points[move.to] === -1) {
+      points[move.to] = 0;
+      bar.p2 += 1;
+    } else if (player === 2 && points[move.to] === 1) {
+      points[move.to] = 0;
+      bar.p1 += 1;
+    }
+    points[move.to] += player === 1 ? 1 : -1;
+  }
+
+  return { points, bar, off };
+}
+
 export function getBackgammonValidMoves(state: BackgammonState): BackgammonMove[] {
   if (state.winner || !state.rolledThisTurn || state.movesLeft.length === 0) return [];
   const uniqueDice = Array.from(new Set(state.movesLeft));
-  const all: BackgammonMove[] = [];
-  for (const d of uniqueDice) {
-    all.push(...getSingleDieMoves(state, d));
+  if (uniqueDice.length !== 2) {
+    return uniqueDice.flatMap((die) => getSingleDieMoves(state, die));
   }
-  return all;
+
+  const [firstDie, secondDie] = uniqueDice;
+  const firstMoves = getSingleDieMoves(state, firstDie);
+  const secondMoves = getSingleDieMoves(state, secondDie);
+  const canUseBoth = (
+    moves: BackgammonMove[],
+    remainingDie: number,
+  ): BackgammonMove[] =>
+    moves.filter((move) => {
+      const next = applyBackgammonMoveRaw(state, move);
+      const nextState = {
+        ...state,
+        ...next,
+        movesLeft: [remainingDie],
+        rolledThisTurn: true,
+      };
+      return getSingleDieMoves(nextState, remainingDie).length > 0;
+    });
+
+  const movesUsingFirstThenSecond = canUseBoth(firstMoves, secondDie);
+  const movesUsingSecondThenFirst = canUseBoth(secondMoves, firstDie);
+  if (movesUsingFirstThenSecond.length || movesUsingSecondThenFirst.length) {
+    return [...movesUsingFirstThenSecond, ...movesUsingSecondThenFirst];
+  }
+
+  // If only one die can be used, the higher die is compulsory when possible.
+  const higherDie = Math.max(firstDie, secondDie);
+  const higherMoves = higherDie === firstDie ? firstMoves : secondMoves;
+  return higherMoves.length ? higherMoves : higherDie === firstDie ? secondMoves : firstMoves;
 }
 
 export function passBackgammonTurn(state: BackgammonState): BackgammonState {
@@ -169,33 +229,8 @@ export function applyBackgammonMove(
   );
   if (!ok) return null;
 
-  const points = [...state.points];
-  const bar = { ...state.bar };
-  const off = { ...state.off };
+  const { points, bar, off } = applyBackgammonMoveRaw(state, move);
   const p = state.turn;
-
-  // Remove from source
-  if (move.from === 'bar') {
-    if (p === 1) bar.p1 -= 1;
-    else bar.p2 -= 1;
-  } else {
-    points[move.from] += p === 1 ? -1 : 1;
-  }
-
-  // Place at target
-  if (move.to === 'off') {
-    if (p === 1) off.p1 += 1;
-    else off.p2 += 1;
-  } else {
-    if (p === 1 && points[move.to] === -1) {
-      points[move.to] = 0;
-      bar.p2 += 1;
-    } else if (p === 2 && points[move.to] === 1) {
-      points[move.to] = 0;
-      bar.p1 += 1;
-    }
-    points[move.to] += p === 1 ? 1 : -1;
-  }
 
   // Remove used die
   const movesLeft = [...state.movesLeft];

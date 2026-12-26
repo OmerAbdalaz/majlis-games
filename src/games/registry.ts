@@ -6,6 +6,8 @@ import { createKalbTafarState } from './kalbTafar';
 import { createLudoState, type LudoPlayerNum } from './ludo';
 import { createSafarjatState } from './safarjat';
 import { createSeegaState } from './seega';
+import { createBackgammonState } from './backgammon';
+import { createHareegState } from './hareeg';
 
 export function createInitialGameState(
   gameId: GameId,
@@ -27,5 +29,9 @@ export function createInitialGameState(
       return createLudoState(ludoPlayerCount, ludoPlayerColor);
     case 'connect4':
       return createConnect4State();
+    case 'backgammon':
+      return createBackgammonState();
+    case 'hareeg':
+      return createHareegState();
   }
 }

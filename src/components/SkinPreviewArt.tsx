@@ -142,7 +142,11 @@ export function SkinPreviewArt({
     );
   }
 
-  if (skin.gameId === 'connect4' || skin.gameId === 'safarjat') {
+  if (
+    skin.gameId === 'connect4' ||
+    skin.gameId === 'safarjat' ||
+    skin.gameId === 'hareeg'
+  ) {
     return (
       <OrnateMotifPreview
         motif={skin.motif ?? 'gold_arabesque'}
@@ -227,7 +231,7 @@ export function SkinPreviewArt({
   );
 }
 
-/** Ornate Card-Back & Medallion Pattern Preview for Connect4 (الكوتشينة) and Safarjat */
+/** Ornate Motif Preview for Connect4, Safarjat and Hareeg card backs */
 function OrnateMotifPreview({
   motif,
   skin,

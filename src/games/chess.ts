@@ -293,6 +293,7 @@ function generatePseudoMoves(state: ChessState, color: PieceColor): ChessMove[] 
             !board[row][5] &&
             !board[row][6] &&
             board[row][7]?.type === 'r' &&
+            board[row][7]?.color === color &&
             !isSquareAttacked(board, row, 5, opp) &&
             !isSquareAttacked(board, row, 6, opp)
           ) {
@@ -304,6 +305,7 @@ function generatePseudoMoves(state: ChessState, color: PieceColor): ChessMove[] 
             !board[row][2] &&
             !board[row][1] &&
             board[row][0]?.type === 'r' &&
+            board[row][0]?.color === color &&
             !isSquareAttacked(board, row, 3, opp) &&
             !isSquareAttacked(board, row, 2, opp)
           ) {
@@ -350,6 +352,8 @@ export function getChessLegalMoves(state: ChessState): ChessMove[] {
   if (state.winner) return [];
   const color = turnColor(state.turn);
   return generatePseudoMoves(state, color).filter((m) => {
+    const target = state.board[m.to[0]][m.to[1]];
+    if (target?.type === 'k') return false;
     const { nextBoard } = executeRawMove(state.board, m);
     return !isInCheck(nextBoard, color);
   });

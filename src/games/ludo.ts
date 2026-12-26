@@ -123,10 +123,10 @@ export interface LudoState {
   winner: LudoPlayerNum | null;
   lastMove: { player: LudoPlayerNum; tokenIdx: number; captured: boolean } | null;
   sixStreak: number;
+  forfeitTurn?: boolean;
   lastDie?: number | null;
   rollCount?: number;
   playerDice?: Partial<Record<LudoPlayerNum, LudoPlayerDieState>>;
-  noSixStreakByPlayer?: Partial<Record<LudoPlayerNum, number>>;
 }
 
 // Clockwise order around the board: Bottom-Left (1) -> Top-Left (3) -> Top-Right (2) -> Bottom-Right (4)
@@ -203,10 +203,10 @@ export function createLudoState(
     winner: null,
     lastMove: null,
     sixStreak: 0,
+    forfeitTurn: false,
     lastDie: null,
     rollCount: 0,
     playerDice: {},
-    noSixStreakByPlayer: {},
   };
 }
 
@@ -230,7 +230,7 @@ export function getLudoTrackIndex(player: LudoPlayerNum, progress: number): numb
 }
 
 export function getLudoValidTokens(state: LudoState): number[] {
-  if (state.winner || !state.rolled || state.die === null) return [];
+  if (state.winner || state.forfeitTurn || !state.rolled || state.die === null) return [];
   const die = state.die;
   const list = getLudoTokens(state.tokens, state.turn);
   const valid: number[] = [];
@@ -249,11 +249,7 @@ export function getLudoValidTokens(state: LudoState): number[] {
 
 export function rollLudoDie(state: LudoState): LudoState {
   if (state.winner || state.rolled) return state;
-  const prevNoSix = state.noSixStreakByPlayer?.[state.turn] ?? 0;
-  const playerTokens = getLudoTokens(state.tokens, state.turn);
-  const canUseSix = playerTokens.some((prog) => prog === -1 || prog + 6 <= 56);
-  // Smart mercy rule: automatically grant 6 after 3 consecutive rolls without a 6
-  const die = prevNoSix >= 3 && canUseSix ? 6 : 1 + Math.floor(Math.random() * 6);
+  const die = 1 + Math.floor(Math.random() * 6);
   const prevDie = state.playerDice?.[state.turn];
   const nextPlayerDice: Partial<Record<LudoPlayerNum, LudoPlayerDieState>> = {
     ...(state.playerDice ?? {}),
@@ -262,18 +258,14 @@ export function rollLudoDie(state: LudoState): LudoState {
       rollCount: (prevDie?.rollCount ?? 0) + 1,
     },
   };
-  const nextNoSixMap: Partial<Record<LudoPlayerNum, number>> = {
-    ...(state.noSixStreakByPlayer ?? {}),
-    [state.turn]: die === 6 ? 0 : prevNoSix + 1,
-  };
   return {
     ...state,
     die,
     rolled: true,
+    forfeitTurn: die === 6 && state.sixStreak >= 2,
     lastDie: die,
     rollCount: (state.rollCount ?? 0) + 1,
     playerDice: nextPlayerDice,
-    noSixStreakByPlayer: nextNoSixMap,
   };
 }
 
@@ -284,6 +276,7 @@ export function passLudoTurn(state: LudoState): LudoState {
     die: null,
     rolled: false,
     sixStreak: 0,
+    forfeitTurn: false,
   };
 }
 
@@ -341,6 +334,7 @@ export function applyLudoMove(state: LudoState, tokenIdx: number): LudoState | n
       winner: p,
       lastMove: { player: p, tokenIdx, captured },
       sixStreak: 0,
+      forfeitTurn: false,
     };
   }
 
@@ -357,6 +351,7 @@ export function applyLudoMove(state: LudoState, tokenIdx: number): LudoState | n
     winner: null,
     lastMove: { player: p, tokenIdx, captured },
     sixStreak: die === 6 && extraTurn ? state.sixStreak + 1 : 0,
+    forfeitTurn: false,
   };
 }
 

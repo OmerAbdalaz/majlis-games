@@ -5,7 +5,9 @@ export type GameId =
   | 'chess'
   | 'dama'
   | 'ludo'
-  | 'connect4';
+  | 'connect4'
+  | 'backgammon'
+  | 'hareeg';
 
 export type PlayMode = 'ai' | 'local' | 'online';
 
@@ -189,6 +191,20 @@ export const GAMES_LIST: GameMeta[] = [
     shortTag: 'تحدي سريع',
     player1Label: 'الذهبي',
     player2Label: 'العاج',
+  },
+  {
+    id: 'backgammon',
+    name: 'الطاولة',
+    shortTag: 'لعبة النرد والحركة',
+    player1Label: 'العاج',
+    player2Label: 'الأبنوس',
+  },
+  {
+    id: 'hareeg',
+    name: 'كوتشينة الحريق',
+    shortTag: 'كوتشينة سودانية',
+    player1Label: 'الذهبي',
+    player2Label: 'الأبنوس',
   },
 ];
 

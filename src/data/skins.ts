@@ -75,8 +75,10 @@ export const STORE_GAME_TABS: StoreGameTab[] = [
   { gameId: 'seega', label: 'السيجة', sectionHint: '١٠ تشكيلات للأحجار والرمال' },
   { gameId: 'kalb_tafar', label: 'كلب طفر', sectionHint: '١٠ تشكيلات عاج وأحجار كريمة' },
   { gameId: 'dama', label: 'الضامة', sectionHint: '١٠ تشكيلات ملكية للأقراص والرقعة' },
-  { gameId: 'connect4', label: 'الكوتشينة', sectionHint: '١٠ تصاميم نقوش وزخارف فاخرة' },
+  { gameId: 'connect4', label: 'أربعة في صف', sectionHint: '١٠ تصاميم نقوش وزخارف فاخرة' },
   { gameId: 'safarjat', label: 'صفرجت', sectionHint: '١٠ تصاميم تراثية ونقوش سودانية' },
+  { gameId: 'backgammon', label: 'الطاولة', sectionHint: '١٠ تشكيلات للأحجار والنرد' },
+  { gameId: 'hareeg', label: 'الحريق', sectionHint: '١٠ نقوش لأوراق الكوتشينة' },
 ];
 
 export const STORE_GAME_TABS_MAP: Record<GameId, StoreGameTab> = STORE_GAME_TABS.reduce(
@@ -840,7 +842,7 @@ function makeStoneSkins(
 }
 
 function makeOrnateBackSkins(
-  gameId: 'connect4' | 'safarjat',
+  gameId: 'connect4' | 'safarjat' | 'backgammon' | 'hareeg',
 ): GameSkin[] {
   const presets: (Omit<GameSkin, 'id' | 'gameId' | 'index' | 'free'> & {
     motif: CardBackMotif;
@@ -1064,6 +1066,8 @@ export const ALL_GAME_SKINS: Record<GameId, GameSkin[]> = {
   dama: makeStoneSkins('dama'),
   connect4: makeOrnateBackSkins('connect4'),
   safarjat: makeOrnateBackSkins('safarjat'),
+  backgammon: makeOrnateBackSkins('backgammon'),
+  hareeg: makeOrnateBackSkins('hareeg'),
 };
 
 export function getSkinsForGame(gameId: GameId): GameSkin[] {
