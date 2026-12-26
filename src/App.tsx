@@ -88,6 +88,8 @@ export default function App() {
   const [setupGameId, setSetupGameId] = useState<GameId | null>(null);
   const [activeOfflineGame, setActiveOfflineGame] = useState<GameId | null>(null);
   const [inOnlineMatch, setInOnlineMatch] = useState(false);
+  const [onlineSelectedGameId, setOnlineSelectedGameId] = useState<GameId | null>(null);
+  const [matchPlayerNames, setMatchPlayerNames] = useState<string[]>([]);
   const [showExitConfirm, setShowExitConfirm] = useState(false);
 
   const [pieceThemeId, setPieceThemeId] = useState<PieceThemeId>(() => loadPieceTheme());
@@ -132,7 +134,7 @@ export default function App() {
   const [offlineAdMsg, setOfflineAdMsg] = useState<string | null>(null);
   const interstitialTimerRef = useRef<number | null>(null);
 
-  const onlineEnabled = false;
+  const onlineEnabled = true;
   const socket = useOnlineSocket(onlineEnabled);
   const voice = useOnlineVoice({
     onlineActive: onlineEnabled,
@@ -515,7 +517,19 @@ export default function App() {
           )}
 
           {activeTab === 'online' && (
-            <OnlineView onBackToGames={() => navigateToTab('games')} />
+            <OnlineView
+              initialGameId={onlineSelectedGameId}
+              playerName={playerName}
+              connState={socket.connState}
+              publicRooms={socket.publicRooms}
+              activeRoom={socket.activeRoom}
+              errorMsg={socket.errorMsg}
+              onCreateRoom={socket.createRoom}
+              onJoinRoom={socket.joinRoom}
+              onLeaveRoom={socket.leaveRoom}
+              onSelectGame={setOnlineSelectedGameId}
+              onBackToGames={() => navigateToTab('games')}
+            />
           )}
 
           {activeTab === 'shop' && (
@@ -556,18 +570,30 @@ export default function App() {
             initialDifficulty={aiDifficulty}
             initialLudoPlayerCount={ludoPlayerCount}
             initialLudoPlayerColor={ludoPlayerColor}
+            initialPlayerName={playerName}
+            initialPieceThemeId={pieceThemeId}
             onClose={() => setSetupGameId(null)}
+            onOpenOnline={(id) => {
+              setOnlineSelectedGameId(id);
+              setSetupGameId(null);
+              navigateToTab('online');
+            }}
             onStartGame={({
               gameId: chosenId,
               mode: chosenMode,
               difficulty,
               ludoPlayerCount: cnt,
               ludoPlayerColor: col,
+              playerNames,
+              pieceThemeId: selectedPieceTheme,
             }) => {
               handleModeChange(chosenMode);
               handleDifficultyChange(difficulty);
               handleLudoPlayerCountChange(cnt);
               handleLudoPlayerColorChange(col);
+              setMatchPlayerNames(playerNames);
+              handlePlayerNameChange(playerNames[0] || playerName);
+              handleThemeChange(selectedPieceTheme);
               setSetupGameId(null);
               openOfflineGame(chosenId);
             }}
@@ -580,6 +606,7 @@ export default function App() {
           gameId={activeOfflineGame}
           mode={offlineMode}
           aiDifficulty={aiDifficulty}
+          playerNames={matchPlayerNames}
           ludoPlayerCount={ludoPlayerCount}
           ludoPlayerColor={ludoPlayerColor}
           selectedLevel={selectedLevels[activeOfflineGame] ?? 1}

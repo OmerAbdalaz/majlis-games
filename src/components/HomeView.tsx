@@ -52,6 +52,37 @@ export function HomeView({
           </div>
         </header>
 
+        <section
+          aria-label="مرحباً بك في مجلس الألعاب"
+          className="relative mb-6 overflow-hidden rounded-[26px] border border-[#D4AF37]/55 px-5 py-4 shadow-[0_16px_34px_rgba(0,0,0,0.38)]"
+          style={{
+            background:
+              'radial-gradient(ellipse at 82% 18%, rgba(212,175,55,0.22), transparent 38%), linear-gradient(115deg, #0B2B20 0%, #154832 58%, #3B2414 100%)',
+          }}
+        >
+          <div className="pointer-events-none absolute inset-2 rounded-[19px] border border-[#E8CA68]/15" aria-hidden="true" />
+          <div className="relative flex items-center justify-between gap-3">
+            <div className="max-w-[72%]">
+              <p className="mb-1 text-[10px] font-extrabold tracking-[0.18em] text-[#E8CA68]">
+                أَهْلًا بِكَ فِي مَجْلِسِنَا
+              </p>
+              <h2 className="text-lg font-black leading-tight text-[#FFF0BD] sm:text-xl">
+                ألعاب تجمعنا
+              </h2>
+              <p className="mt-1 text-xs font-semibold leading-relaxed text-[#C4D5CB]">
+                تراث سوداني وألعاب عالمية، في مجلس واحد.
+              </p>
+            </div>
+            <div className="shrink-0 rounded-2xl border border-[#D4AF37]/35 bg-[#071F16]/45 p-1.5 shadow-inner">
+              <GameEmblem gameId="chess" size={70} />
+            </div>
+          </div>
+          <div className="relative mt-3 flex flex-wrap gap-2 text-[10px] font-bold text-[#E8D9AC]">
+            <span className="rounded-full border border-[#D4AF37]/25 bg-black/15 px-2.5 py-1">٩ ألعاب</span>
+            <span className="rounded-full border border-[#D4AF37]/25 bg-black/15 px-2.5 py-1">ضد الكمبيوتر أو الأصدقاء</span>
+          </div>
+        </section>
+
         {/* Featured Sudanese Heritage Games — tapping any game opens the Pre-Game Setup flow */}
         <section aria-label="الألعاب السودانية الشعبية" className="mb-6 pt-1">
           <div className="mb-3 flex items-center gap-2 text-xs font-bold text-[#E8CA68]">

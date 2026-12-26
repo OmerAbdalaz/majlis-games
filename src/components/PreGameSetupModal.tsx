@@ -3,32 +3,36 @@ import { ArrowRight, Check, Cpu, Globe, Play, Users, X } from 'lucide-react';
 import {
   AI_DIFFICULTIES,
   GAMES_MAP,
+  PIECE_THEMES,
   type AiDifficulty,
   type GameId,
+  type PieceThemeId,
 } from '../types/games';
 import { getLudoActivePlayers, type LudoPlayerNum } from '../games/ludo';
 import { sfx } from '../utils/sound';
 import { GameEmblem } from './icons/GameEmblems';
-import { OnlineComingSoon } from './OnlineComingSoon';
 
 interface PreGameSetupModalProps {
   gameId: GameId | null;
   initialDifficulty: AiDifficulty;
   initialLudoPlayerCount: 2 | 3 | 4;
   initialLudoPlayerColor: LudoPlayerNum;
+  initialPlayerName: string;
+  initialPieceThemeId: PieceThemeId;
   onClose: () => void;
+  onOpenOnline: (gameId: GameId) => void;
   onStartGame: (opts: {
     gameId: GameId;
     mode: 'ai' | 'local';
     difficulty: AiDifficulty;
     ludoPlayerCount: 2 | 3 | 4;
     ludoPlayerColor: LudoPlayerNum;
+    playerNames: string[];
+    pieceThemeId: PieceThemeId;
   }) => void;
 }
 
-type SetupStep = 'mode' | 'ai' | 'players' | 'online';
-
-const MULTIPLAYER_SAME_DEVICE_GAMES = new Set<GameId>(['ludo']);
+type SetupStep = 'mode' | 'ai' | 'players';
 
 const DIFFICULTY_HINTS: Record<AiDifficulty, string> = {
   easy: 'مناسب للتعلّم واللعب الهادئ',
@@ -60,13 +64,23 @@ export function PreGameSetupModal({
   initialDifficulty,
   initialLudoPlayerCount,
   initialLudoPlayerColor,
+  initialPlayerName,
+  initialPieceThemeId,
   onClose,
+  onOpenOnline,
   onStartGame,
 }: PreGameSetupModalProps) {
   const [step, setStep] = useState<SetupStep>('mode');
   const [difficulty, setDifficulty] = useState<AiDifficulty>(initialDifficulty);
   const [playerCount, setPlayerCount] = useState<2 | 3 | 4>(initialLudoPlayerCount);
   const [playerColor, setPlayerColor] = useState<LudoPlayerNum>(initialLudoPlayerColor);
+  const [playerNames, setPlayerNames] = useState<string[]>([
+    initialPlayerName,
+    'اللاعب الثاني',
+    'اللاعب الثالث',
+    'اللاعب الرابع',
+  ]);
+  const [pieceThemeId, setPieceThemeId] = useState<PieceThemeId>(initialPieceThemeId);
 
   useEffect(() => {
     if (gameId) {
@@ -74,15 +88,15 @@ export function PreGameSetupModal({
       setDifficulty(initialDifficulty);
       setPlayerCount(initialLudoPlayerCount);
       setPlayerColor(initialLudoPlayerColor);
+      setPlayerNames([initialPlayerName, 'اللاعب الثاني', 'اللاعب الثالث', 'اللاعب الرابع']);
+      setPieceThemeId(initialPieceThemeId);
     }
-  }, [gameId, initialDifficulty, initialLudoPlayerCount, initialLudoPlayerColor]);
+  }, [gameId, initialDifficulty, initialLudoPlayerCount, initialLudoPlayerColor, initialPlayerName, initialPieceThemeId]);
 
   if (!gameId) return null;
 
   const meta = GAMES_MAP[gameId];
   const isLudo = gameId === 'ludo';
-  const supportsMultiCount = MULTIPLAYER_SAME_DEVICE_GAMES.has(gameId);
-
   const handleSelectAiMode = () => {
     sfx.tap();
     setStep('ai');
@@ -90,22 +104,12 @@ export function PreGameSetupModal({
 
   const handleSelectFriendMode = () => {
     sfx.tap();
-    if (supportsMultiCount) {
-      setStep('players');
-    } else {
-      onStartGame({
-        gameId,
-        mode: 'local',
-        difficulty,
-        ludoPlayerCount: 2,
-        ludoPlayerColor: 1,
-      });
-    }
+    setStep('players');
   };
 
   const handleSelectOnlineMode = () => {
     sfx.tap();
-    setStep('online');
+    onOpenOnline(gameId);
   };
 
   const handleLaunchAi = () => {
@@ -116,6 +120,8 @@ export function PreGameSetupModal({
       difficulty,
       ludoPlayerCount: isLudo ? playerCount : 2,
       ludoPlayerColor: isLudo ? playerColor : 1,
+      playerNames: [playerNames[0] || initialPlayerName, 'الكمبيوتر'],
+      pieceThemeId,
     });
   };
 
@@ -127,8 +133,50 @@ export function PreGameSetupModal({
       difficulty,
       ludoPlayerCount: isLudo ? playerCount : 2,
       ludoPlayerColor: isLudo ? playerColor : 1,
+      playerNames: playerNames.slice(0, isLudo ? playerCount : 2),
+      pieceThemeId,
     });
   };
+
+  const renderMatchSettings = (count: number) => (
+    <div className="space-y-3 rounded-2xl border border-[#D4AF37]/25 bg-[#082419]/70 p-3">
+      <span className="block text-xs font-extrabold text-[#E8CA68]">أسماء اللاعبين</span>
+      <div className="grid grid-cols-2 gap-2">
+        {Array.from({ length: count }, (_, index) => (
+          <label key={index} className="space-y-1 text-[11px] font-bold text-[#C8D7CE]">
+            اللاعب {index + 1}
+            <input
+              value={playerNames[index] ?? ''}
+              onChange={(event) => setPlayerNames((prev) => prev.map((name, i) => i === index ? event.target.value.slice(0, 20) : name))}
+              maxLength={20}
+              className="w-full rounded-lg border border-[#D4AF37]/25 bg-[#071F16] px-2.5 py-2 text-sm text-[#F5EFE0] outline-none focus:border-[#D4AF37]"
+            />
+          </label>
+        ))}
+      </div>
+      <span className="block pt-1 text-xs font-extrabold text-[#E8CA68]">ألوان القطع والرقعة</span>
+      <div className="grid grid-cols-2 gap-2">
+        {PIECE_THEMES.map((theme) => (
+          <button
+            key={theme.id}
+            type="button"
+            onClick={() => {
+              sfx.tap();
+              setPieceThemeId(theme.id);
+            }}
+            aria-pressed={pieceThemeId === theme.id}
+            className={`flex items-center gap-2 rounded-xl border px-2.5 py-2 text-right text-xs font-bold transition-colors ${pieceThemeId === theme.id ? 'border-[#FFE89C] bg-[#164733] text-[#FFF0BD]' : 'border-[#D4AF37]/20 bg-[#0A2C1F] text-[#C8D7CE]'}`}
+          >
+            <span className="flex shrink-0 -space-x-1.5" aria-hidden="true">
+              <i className="h-4 w-4 rounded-full border border-white/50" style={{ background: theme.p1Fill }} />
+              <i className="h-4 w-4 rounded-full border border-white/50" style={{ background: theme.p2Fill }} />
+            </span>
+            {theme.name}
+          </button>
+        ))}
+      </div>
+    </div>
+  );
 
   const renderColorPicker = (title: string) => (
     <div className="flex flex-col gap-2 rounded-2xl border border-[#D4AF37]/30 bg-[#082419]/80 p-3">
@@ -180,29 +228,6 @@ export function PreGameSetupModal({
       </div>
     </div>
   );
-
-  if (step === 'online') {
-    return (
-      <div
-        className="fixed inset-0 z-[90] flex items-center justify-center bg-black/80 backdrop-blur-xs p-4"
-        onClick={onClose}
-      >
-        <div
-          role="dialog"
-          aria-modal="true"
-          aria-label={`لعب أونلاين - ${meta.name}`}
-          onClick={(e) => e.stopPropagation()}
-          className="w-full max-w-md animate-pop-in"
-        >
-          <OnlineComingSoon
-            compact
-            gameName={meta.name}
-            onBackToGames={onClose}
-          />
-        </div>
-      </div>
-    );
-  }
 
   return (
     <div
@@ -329,7 +354,7 @@ export function PreGameSetupModal({
                   <span className="text-[11px] font-bold text-[#B9CCC1]">
                     {isLudo
                       ? 'اختر لونك وعدد اللاعبين (2 إلى 4) بالتناوب'
-                      : 'ابدأ المباراة فوراً بالتناوب على نفس الهاتف'}
+                      : 'أسماء اللاعبين وألوان القطع قبل بدء المباراة'}
                   </span>
                 </span>
               </button>
@@ -350,8 +375,8 @@ export function PreGameSetupModal({
                     تحدّي الأصدقاء عبر الإنترنت
                   </span>
                 </span>
-                <span className="rounded-lg bg-[#5A3A0D]/70 border border-[#D4AF37]/35 px-2 py-0.5 text-[10px] font-extrabold text-[#F6DF87]">
-                  قريباً
+                <span className="rounded-lg bg-[#0A5039]/80 border border-emerald-300/25 px-2 py-0.5 text-[10px] font-extrabold text-emerald-100">
+                  مباشر
                 </span>
               </button>
             </div>
@@ -361,6 +386,7 @@ export function PreGameSetupModal({
           {step === 'ai' && (
             <div className="flex flex-col gap-3.5 px-5 pb-6 pt-2">
               {isLudo && renderColorPicker('اختر لونك المفضل')}
+              {renderMatchSettings(1)}
 
               <div className="flex flex-col gap-2">
                 {AI_DIFFICULTIES.map((d) => {
@@ -452,7 +478,7 @@ export function PreGameSetupModal({
             <div className="flex flex-col gap-3.5 px-5 pb-6 pt-2">
               {isLudo && renderColorPicker('اختر لونك (لاعب البداية)')}
 
-              <div className="flex flex-col gap-2">
+              {isLudo && <div className="flex flex-col gap-2">
                 {([2, 3, 4] as const).map((cnt) => {
                   const active = playerCount === cnt;
                   const activeColors = getLudoActivePlayers(cnt, playerColor);
@@ -498,7 +524,9 @@ export function PreGameSetupModal({
                     </button>
                   );
                 })}
-              </div>
+              </div>}
+
+              {renderMatchSettings(isLudo ? playerCount : 2)}
 
               <button
                 type="button"

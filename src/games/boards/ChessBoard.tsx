@@ -280,9 +280,9 @@ export function ChessBoard({
                   {/* Valid empty square indicator: translucent emerald green diamond (معين أخضر شفاف) */}
                   {isEmptyTarget && (
                     <span
-                      className="pointer-events-none relative z-[15] h-[32%] w-[32%] rotate-45 border-[2px] border-[#10B981] shadow-[0_0_8px_rgba(16,185,129,0.55)]"
+                      className="pointer-events-none relative z-[15] h-[28%] w-[28%] rounded-full border-2 border-[#6EE7B7] shadow-[0_0_10px_rgba(16,185,129,0.75)]"
                       style={{
-                        backgroundColor: 'rgba(16, 185, 129, 0.34)',
+                        backgroundColor: 'rgba(16, 185, 129, 0.58)',
                       }}
                       aria-hidden="true"
                     />

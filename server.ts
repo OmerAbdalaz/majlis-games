@@ -19,6 +19,8 @@ const VALID_GAMES = new Set<GameId>([
   'dama',
   'ludo',
   'connect4',
+  'backgammon',
+  'hareeg',
 ]);
 
 interface ClientInfo {

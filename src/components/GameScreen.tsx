@@ -132,6 +132,7 @@ interface GameScreenProps {
   gameId: GameId;
   mode: PlayMode;
   aiDifficulty: AiDifficulty;
+  playerNames?: string[];
   ludoPlayerCount?: 2 | 3 | 4;
   ludoPlayerColor?: LudoPlayerNum;
   selectedLevel: number;
@@ -214,6 +215,7 @@ export function GameScreen({
   gameId,
   mode,
   aiDifficulty,
+  playerNames = [],
   ludoPlayerCount = 2,
   ludoPlayerColor = 1,
   selectedLevel,
@@ -254,9 +256,18 @@ export function GameScreen({
   onlineVoice,
 }: GameScreenProps) {
   const meta = GAMES_MAP[gameId];
+  const isOnline = mode === 'online' && Boolean(onlineRoom);
+  const getPlayerName = (player: number) => {
+    if (isOnline && onlineRoom) {
+      return player === 1 ? onlineRoom.hostName : onlineRoom.guestName ?? meta.player2Label;
+    }
+    if (playerNames[player - 1]?.trim()) return playerNames[player - 1].trim();
+    return gameId === 'ludo'
+      ? LUDO_PLAYER_META[player as LudoPlayerNum]?.name ?? `اللاعب ${player}`
+      : player === 1 ? meta.player1Label : meta.player2Label;
+  };
   const activeSkin = findGameSkin(gameId, equippedSkinId);
   const theme = skinToPieceTheme(activeSkin, PIECE_THEMES_MAP[pieceThemeId]);
-  const isOnline = mode === 'online' && Boolean(onlineRoom);
   const isFriendMode = mode === 'local' || isOnline;
   const usesLevelSystem = LEVEL_BASED_GAMES.has(gameId) && !isOnline && mode === 'ai';
   const currentLevelInfo =
@@ -826,7 +837,7 @@ export function GameScreen({
     if (isOnline) {
       onOnlineTaunt?.(phrase);
     } else {
-      triggerTauntBubble(phrase, snap.turn === 1 ? meta.player1Label : meta.player2Label, true);
+      triggerTauntBubble(phrase, getPlayerName(snap.turn), true);
     }
   };
 
@@ -971,16 +982,16 @@ export function GameScreen({
             ? 'فزت بالمباراة!'
             : `فاز ${LUDO_PLAYER_META[ludoWinner].name} (الكمبيوتر)`;
         }
-        return `فاز ${LUDO_PLAYER_META[ludoWinner].name}!`;
+        return `فاز ${getPlayerName(ludoWinner)}!`;
       }
       if (gameId === 'safarjat') {
         if (isOnline) return snap.winner === myPlayer ? 'صفرجت! فزت!' : 'فاز خصمك!';
         if (mode === 'ai') return snap.winner === 1 ? 'صفرجت! فزت!' : 'صفرجت! فاز الجهاز';
-        return snap.winner === 1 ? `صفرجت! فاز ${meta.player1Label}` : `صفرجت! فاز ${meta.player2Label}`;
+        return snap.winner === 1 ? `صفرجت! فاز ${getPlayerName(1)}` : `صفرجت! فاز ${getPlayerName(2)}`;
       }
       if (isOnline) return snap.winner === myPlayer ? 'فزت بالمباراة!' : 'فاز خصمك';
       if (mode === 'ai') return snap.winner === 1 ? 'فزت بالمباراة!' : 'فاز الجهاز';
-      return snap.winner === 1 ? `فاز ${meta.player1Label}` : `فاز ${meta.player2Label}`;
+      return snap.winner === 1 ? `فاز ${getPlayerName(1)}` : `فاز ${getPlayerName(2)}`;
     }
     if (isOnline) {
       if (onlineRoom?.status === 'waiting') return 'انتظار صديقك...';
@@ -993,11 +1004,11 @@ export function GameScreen({
           ? 'دورك'
           : `دور ${LUDO_PLAYER_META[ludoTurn].name} (كمبيوتر)`;
       }
-      return `دور ${LUDO_PLAYER_META[ludoTurn].name}`;
+      return `دور ${getPlayerName(ludoTurn)}`;
     }
     if (mode === 'ai') return snap.turn === 1 ? 'دورك' : 'تفكير الجهاز...';
-    return snap.turn === 1 ? `دور ${meta.player1Label}` : `دور ${meta.player2Label}`;
-  }, [snap.winner, snap.turn, isOnline, onlineRoom, myPlayer, humanLudoPlayer, mode, meta, gameId]);
+    return `دور ${getPlayerName(snap.turn)}`;
+  }, [snap.winner, snap.turn, isOnline, onlineRoom, myPlayer, humanLudoPlayer, mode, meta, gameId, playerNames]);
 
   const scoreText = useMemo(() => {
     if (gameId === 'seega') {
