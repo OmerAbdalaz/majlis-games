@@ -624,7 +624,9 @@ export const sfx = {
 
     const p = (phrase ?? '').trim();
     let kind: 'clap' | 'drums' | 'laugh' | 'bell';
-    if (/نظيف|أكلناك|عاين|عظمة|برافو|سلمت|يا سلام/.test(p)) {
+    if (/العب يا حريف|اتقيف ساي|مبروك عليك|ضحك طعرسة/.test(p)) {
+      kind = 'laugh';
+    } else if (/نظيف|أكلناك|عاين|عظمة|برافو|سلمت|يا سلام/.test(p)) {
       kind = 'clap';
     } else if (/خسارة|أصعب|يومك|شغل|تحدي/.test(p)) {
       kind = 'drums';

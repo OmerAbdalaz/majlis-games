@@ -68,6 +68,9 @@ export const AUTO_TAUNT_BY_SECONDS: Record<number, string> = {
 };
 
 export const MANUAL_TAUNTS: string[] = [
+  'العب يا حريف!',
+  'اتقيف ساي!',
+  'مبروك عليك يا معلم',
   'العب يا زول ما تنوم!',
   'دي حركة دي ولا شنو؟',
   'جهّز نفسك للخسارة!',

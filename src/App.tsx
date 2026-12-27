@@ -21,6 +21,7 @@ import {
   type PieceThemeId,
   type PlayMode,
 } from './types/games';
+import type { PlayerAvatar, SavedOfflineMatch } from './utils/storage';
 import type { LudoPlayerNum } from './games/ludo';
 import { getGameSkinPrice, type GameSkin } from './data/skins';
 import {
@@ -55,7 +56,9 @@ import {
   loadMatchHistory,
   loadMuted,
   loadPieceTheme,
+  loadPlayerAvatar,
   loadPlayerName,
+  loadSavedOfflineMatch,
   loadSelectedLevel,
   loadTauntMuted,
   loadUnlockedSkins,
@@ -71,7 +74,9 @@ import {
   saveMatchStake,
   saveMuted,
   savePieceTheme,
+  savePlayerAvatar,
   savePlayerName,
+  clearSavedOfflineMatch,
   saveSelectedLevel,
   saveTauntMuted,
   unlockGameSkin,
@@ -144,6 +149,8 @@ export default function App() {
     return tm;
   });
   const [playerName, setPlayerName] = useState<string>(() => loadPlayerName());
+  const [playerAvatar, setPlayerAvatar] = useState<PlayerAvatar>(() => loadPlayerAvatar());
+  const [savedMatch, setSavedMatch] = useState<SavedOfflineMatch | null>(() => loadSavedOfflineMatch());
   const [inviteCode] = useState<string>(() => getOrCreateInviteCode());
   const [history, setHistory] = useState<MatchRecord[]>(() => loadMatchHistory());
   const [unlockedSkins, setUnlockedSkins] = useState<Record<GameId, string[]>>(() =>
@@ -311,6 +318,7 @@ export default function App() {
   );
 
   const closeOfflineGame = useCallback(() => {
+    setSavedMatch(loadSavedOfflineMatch());
     setActiveOfflineGame(null);
     setActiveTab('games');
     if (window.history.state?.majlis?.startsWith?.('game:')) {
@@ -537,8 +545,43 @@ export default function App() {
     savePlayerName(name);
   }, []);
 
+  const handlePlayerAvatarChange = useCallback((avatar: PlayerAvatar) => {
+    setPlayerAvatar(avatar);
+    savePlayerAvatar(avatar);
+  }, []);
+
+  const handleResumeSavedMatch = useCallback(() => {
+    const saved = loadSavedOfflineMatch();
+    if (!saved) {
+      setSavedMatch(null);
+      return;
+    }
+    setOfflineMode(saved.mode);
+    saveLastOfflineMode(saved.mode);
+    setMatchPlayerNames(saved.playerNames);
+    handleLudoPlayerCountChange(saved.ludoPlayerCount);
+    handleLudoPlayerColorChange(saved.ludoPlayerColor);
+    handleDifficultyChange(saved.difficulty);
+    handleSelectLevel(saved.gameId, saved.selectedLevel);
+    setAiTimerEnabled(saved.aiTimerEnabled);
+    setMatchStake(saved.stake);
+    resetExitPrompt();
+    window.history.pushState({ majlis: `game:${saved.gameId}` }, '');
+    setActiveOfflineGame(saved.gameId);
+  }, [
+    resetExitPrompt,
+    handleLudoPlayerCountChange,
+    handleLudoPlayerColorChange,
+    handleDifficultyChange,
+    handleSelectLevel,
+  ]);
+
   const handleMatchEnd = useCallback(
     (gameId: GameId, mode: PlayMode, result: 'win' | 'loss' | 'draw' | 'p1' | 'p2') => {
+      if (mode !== 'online') {
+        clearSavedOfflineMatch();
+        setSavedMatch(null);
+      }
       setHistory(appendMatchRecord({ gameId, mode, result }));
       if (mode === 'online' || matchStake === 0) return;
       const payout = result === 'draw'
@@ -565,6 +608,7 @@ export default function App() {
 
   const handleConfirmBack = useCallback(() => {
     setShowExitConfirm(false);
+    setSavedMatch(loadSavedOfflineMatch());
     if (stateRef.current.inOnlineMatch) leaveRoomRef.current();
     setInOnlineMatch(false);
     setActiveOfflineGame(null);
@@ -586,6 +630,8 @@ export default function App() {
             <HomeView
               coins={coins}
               inviteCode={inviteCode}
+              savedMatch={savedMatch}
+              onResumeSavedMatch={handleResumeSavedMatch}
               onOpenShop={() => navigateToTab('shop')}
               onSelectGame={(id) => {
                 resetExitPrompt();
@@ -646,7 +692,18 @@ export default function App() {
             <StatsView history={history} onClear={handleClearHistory} />
           )}
 
-          {activeTab === 'about' && <AboutView />}
+          {activeTab === 'about' && (
+            <AboutView
+              playerName={playerName}
+              playerAvatar={playerAvatar}
+              onPlayerNameChange={handlePlayerNameChange}
+              onPlayerAvatarChange={handlePlayerAvatarChange}
+              onSelectGame={(id) => {
+                resetExitPrompt();
+                setSetupGameId(id);
+              }}
+            />
+          )}
 
           <BottomNav
             activeTab={activeTab}
@@ -693,6 +750,8 @@ export default function App() {
                 saveCoins(next);
                 return next;
               });
+              clearSavedOfflineMatch();
+              setSavedMatch(null);
               setMatchStake(stake);
               setSelectedStake(stake);
               saveMatchStake(stake);
@@ -731,6 +790,8 @@ export default function App() {
           muted={muted}
           hapticsEnabled={hapticsEnabled}
           tauntMuted={tauntMuted}
+          playerAvatar={playerAvatar}
+          matchStake={matchStake}
           aiTimerEnabled={aiTimerEnabled}
           onModeChange={handleModeChange}
           onDifficultyChange={handleDifficultyChange}
@@ -772,6 +833,7 @@ export default function App() {
           muted={muted}
           hapticsEnabled={hapticsEnabled}
           tauntMuted={tauntMuted}
+          playerAvatar={playerAvatar}
           onlineRoom={socket.activeRoom}
           incomingTaunt={socket.incomingTaunt}
           incomingVoice={socket.incomingVoice}

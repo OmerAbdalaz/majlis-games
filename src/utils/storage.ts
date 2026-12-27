@@ -23,6 +23,8 @@ const KEYS = {
   haptics: 'majlis_haptics_enabled_v1',
   tauntMuted: 'majlis_taunt_muted_v1',
   playerName: 'majlis_player_name_v1',
+  playerAvatar: 'majlis_player_avatar_v1',
+  savedMatch: 'majlis_saved_offline_match_v1',
   history: 'majlis_match_history_v2',
   lastMode: 'majlis_last_mode_v1',
   difficulty: 'majlis_ai_difficulty_v1',
@@ -40,6 +42,92 @@ const KEYS = {
   unlockedSkins: 'majlis_unlocked_skins_v1',
   equippedSkins: 'majlis_equipped_skins_v1',
 };
+
+export const PLAYER_AVATARS = ['🙂', '😎', '🤠', '🧔🏽', '👳🏽', '🦁', '🐪', '🎩'] as const;
+export type PlayerAvatar = (typeof PLAYER_AVATARS)[number];
+
+export interface SavedOfflineMatch {
+  gameId: GameId;
+  mode: 'ai' | 'local';
+  state: unknown;
+  history: unknown[];
+  playerNames: string[];
+  ludoPlayerCount: 2 | 3 | 4;
+  ludoPlayerColor: 1 | 2 | 3 | 4;
+  difficulty: AiDifficulty;
+  aiTimerEnabled: boolean;
+  selectedLevel: number;
+  stake: number;
+  updatedAt: number;
+}
+
+export function loadPlayerAvatar(): PlayerAvatar {
+  try {
+    const saved = localStorage.getItem(KEYS.playerAvatar);
+    if (PLAYER_AVATARS.includes(saved as PlayerAvatar)) return saved as PlayerAvatar;
+  } catch {
+    // ignore storage errors
+  }
+  return PLAYER_AVATARS[0];
+}
+
+export function savePlayerAvatar(avatar: PlayerAvatar): void {
+  if (!PLAYER_AVATARS.includes(avatar)) return;
+  try {
+    localStorage.setItem(KEYS.playerAvatar, avatar);
+  } catch {
+    // ignore storage errors
+  }
+}
+
+export function loadSavedOfflineMatch(): SavedOfflineMatch | null {
+  try {
+    const raw = localStorage.getItem(KEYS.savedMatch);
+    if (!raw) return null;
+    const saved = JSON.parse(raw) as Partial<SavedOfflineMatch>;
+    if (
+      typeof saved.gameId !== 'string' ||
+      !ALL_GAME_IDS.includes(saved.gameId as GameId) ||
+      (saved.mode !== 'ai' && saved.mode !== 'local') ||
+      saved.state === null ||
+      saved.state === undefined ||
+      !Array.isArray(saved.history) ||
+      !Array.isArray(saved.playerNames)
+    ) return null;
+    return {
+      gameId: saved.gameId as GameId,
+      mode: saved.mode,
+      state: saved.state,
+      history: saved.history,
+      playerNames: saved.playerNames.filter((name): name is string => typeof name === 'string').slice(0, 4),
+      ludoPlayerCount: saved.ludoPlayerCount === 3 || saved.ludoPlayerCount === 4 ? saved.ludoPlayerCount : 2,
+      ludoPlayerColor: saved.ludoPlayerColor === 2 || saved.ludoPlayerColor === 3 || saved.ludoPlayerColor === 4 ? saved.ludoPlayerColor : 1,
+      difficulty: saved.difficulty === 'easy' || saved.difficulty === 'hard' ? saved.difficulty : 'medium',
+      aiTimerEnabled: saved.aiTimerEnabled === true,
+      selectedLevel: Number.isInteger(saved.selectedLevel) && saved.selectedLevel! >= 1 && saved.selectedLevel! <= 12 ? saved.selectedLevel! : 1,
+      stake: Number.isFinite(saved.stake) && saved.stake! >= 0 ? Math.floor(saved.stake!) : 0,
+      updatedAt: Number.isFinite(saved.updatedAt) ? saved.updatedAt! : Date.now(),
+    };
+  } catch {
+    return null;
+  }
+}
+
+export function saveOfflineMatch(match: Omit<SavedOfflineMatch, 'updatedAt'>): void {
+  try {
+    localStorage.setItem(KEYS.savedMatch, JSON.stringify({ ...match, updatedAt: Date.now() }));
+  } catch {
+    // ignore storage errors
+  }
+}
+
+export function clearSavedOfflineMatch(): void {
+  try {
+    localStorage.removeItem(KEYS.savedMatch);
+  } catch {
+    // ignore storage errors
+  }
+}
 
 export function loadPieceTheme(): PieceThemeId {
   try {
