@@ -29,7 +29,7 @@ export type CardBackMotif =
 export interface GameSkin {
   id: string;
   gameId: GameId;
-  index: number; // 1..10
+  index: number; // 1..100
   name: string;
   subtitle: string;
   free: boolean;
@@ -70,15 +70,15 @@ export interface StoreGameTab {
 }
 
 export const STORE_GAME_TABS: StoreGameTab[] = [
-  { gameId: 'chess', label: 'الشطرنج', sectionHint: '١٠ تشكيلات رخام وخشب وذهب' },
-  { gameId: 'ludo', label: 'الليدو', sectionHint: '١٠ تشكيلات لقطع النرد الملكية' },
-  { gameId: 'seega', label: 'السيجة', sectionHint: '١٠ تشكيلات للأحجار والرمال' },
-  { gameId: 'kalb_tafar', label: 'كلب طفر', sectionHint: '١٠ تشكيلات عاج وأحجار كريمة' },
-  { gameId: 'dama', label: 'الضامة', sectionHint: '١٠ تشكيلات ملكية للأقراص والرقعة' },
-  { gameId: 'connect4', label: 'أربعة في صف', sectionHint: '١٠ تصاميم نقوش وزخارف فاخرة' },
-  { gameId: 'safarjat', label: 'صفرجت', sectionHint: '١٠ تصاميم تراثية ونقوش سودانية' },
-  { gameId: 'backgammon', label: 'الطاولة', sectionHint: '١٠ تشكيلات للأحجار والنرد' },
-  { gameId: 'hareeg', label: 'الحريق', sectionHint: '١٠ نقوش لأوراق الكوتشينة' },
+  { gameId: 'chess', label: 'الشطرنج', sectionHint: '١٠٠ تشكيلة رخام وخشب وذهب' },
+  { gameId: 'ludo', label: 'الليدو', sectionHint: '١٠٠ تشكيلة لقطع النرد الملكية' },
+  { gameId: 'seega', label: 'السيجة', sectionHint: '١٠٠ تشكيلة للأحجار والرمال' },
+  { gameId: 'kalb_tafar', label: 'كلب طفر', sectionHint: '١٠٠ تشكيلة عاج وأحجار كريمة' },
+  { gameId: 'dama', label: 'الضامة', sectionHint: '١٠٠ تشكيلة ملكية للأقراص والرقعة' },
+  { gameId: 'connect4', label: 'أربعة في صف', sectionHint: '١٠٠ تصميم نقوش وزخارف فاخرة' },
+  { gameId: 'safarjat', label: 'صفرجت', sectionHint: '١٠٠ تصميم تراثي ونقوش سودانية' },
+  { gameId: 'backgammon', label: 'الطاولة', sectionHint: '١٠٠ تشكيلة للأحجار والنرد' },
+  { gameId: 'hareeg', label: 'الحريق', sectionHint: '١٠٠ نقش لأوراق الكوتشينة' },
 ];
 
 export const STORE_GAME_TABS_MAP: Record<GameId, StoreGameTab> = STORE_GAME_TABS.reduce(
@@ -1058,20 +1058,101 @@ function makeOrnateBackSkins(
   }));
 }
 
+function shiftHue(color: string, degrees: number): string {
+  const match = /^#([0-9a-f]{6})$/i.exec(color);
+  if (!match) return color;
+
+  const value = Number.parseInt(match[1], 16);
+  const red = ((value >> 16) & 255) / 255;
+  const green = ((value >> 8) & 255) / 255;
+  const blue = (value & 255) / 255;
+  const max = Math.max(red, green, blue);
+  const min = Math.min(red, green, blue);
+  const lightness = (max + min) / 2;
+  const delta = max - min;
+  if (delta === 0) return color;
+
+  let hue = 0;
+  if (max === red) hue = ((green - blue) / delta) % 6;
+  else if (max === green) hue = (blue - red) / delta + 2;
+  else hue = (red - green) / delta + 4;
+  hue = ((hue * 60 + degrees) % 360 + 360) % 360;
+  const saturation = delta / (1 - Math.abs(2 * lightness - 1));
+  const chroma = (1 - Math.abs(2 * lightness - 1)) * saturation;
+  const segment = hue / 60;
+  const secondary = chroma * (1 - Math.abs((segment % 2) - 1));
+  const offset = lightness - chroma / 2;
+  const rgb =
+    segment < 1 ? [chroma, secondary, 0] :
+    segment < 2 ? [secondary, chroma, 0] :
+    segment < 3 ? [0, chroma, secondary] :
+    segment < 4 ? [0, secondary, chroma] :
+    segment < 5 ? [secondary, 0, chroma] :
+    [chroma, 0, secondary];
+
+  return `#${rgb.map((channel) =>
+    Math.round((channel + offset) * 255).toString(16).padStart(2, '0'),
+  ).join('')}`;
+}
+
+function makeHundredSkins(gameId: GameId, presets: GameSkin[]): GameSkin[] {
+  return Array.from({ length: 100 }, (_, index) => {
+    const source = presets[index % presets.length];
+    if (index < presets.length) return source;
+
+    const hue = (index * 47) % 360;
+    const recolor = (color: string | undefined) =>
+      color ? shiftHue(color, hue) : undefined;
+    const number = index + 1;
+    return {
+      ...source,
+      id: `${gameId}_${String(number).padStart(2, '0')}`,
+      gameId,
+      index: number,
+      name: `${source.name} · ${number}`,
+      subtitle: `توليفة ألوان ثلاثية الأبعاد مولّدة · ${number}`,
+      free: index < 3,
+      boardFrame: recolor(source.boardFrame)!,
+      boardBorder: recolor(source.boardBorder)!,
+      squareLight: recolor(source.squareLight)!,
+      squareDark: recolor(source.squareDark)!,
+      boardFelt: recolor(source.boardFelt)!,
+      p1Fill: recolor(source.p1Fill)!,
+      p1Border: recolor(source.p1Border)!,
+      p1Text: recolor(source.p1Text)!,
+      p1Accent: recolor(source.p1Accent)!,
+      p2Fill: recolor(source.p2Fill)!,
+      p2Border: recolor(source.p2Border)!,
+      p2Text: recolor(source.p2Text)!,
+      p2Accent: recolor(source.p2Accent)!,
+      highlight: recolor(source.highlight)!,
+      ludoCenterTint: recolor(source.ludoCenterTint),
+      seegaSandLight: recolor(source.seegaSandLight),
+      seegaSandMid: recolor(source.seegaSandMid),
+      seegaSandDark: recolor(source.seegaSandDark),
+    };
+  });
+}
+
 export const ALL_GAME_SKINS: Record<GameId, GameSkin[]> = {
-  chess: CHESS_SKINS,
-  ludo: LUDO_SKINS,
-  seega: makeStoneSkins('seega'),
-  kalb_tafar: makeStoneSkins('kalb_tafar'),
-  dama: makeStoneSkins('dama'),
-  connect4: makeOrnateBackSkins('connect4'),
-  safarjat: makeOrnateBackSkins('safarjat'),
-  backgammon: makeOrnateBackSkins('backgammon'),
-  hareeg: makeOrnateBackSkins('hareeg'),
+  chess: makeHundredSkins('chess', CHESS_SKINS),
+  ludo: makeHundredSkins('ludo', LUDO_SKINS),
+  seega: makeHundredSkins('seega', makeStoneSkins('seega')),
+  kalb_tafar: makeHundredSkins('kalb_tafar', makeStoneSkins('kalb_tafar')),
+  dama: makeHundredSkins('dama', makeStoneSkins('dama')),
+  connect4: makeHundredSkins('connect4', makeOrnateBackSkins('connect4')),
+  safarjat: makeHundredSkins('safarjat', makeOrnateBackSkins('safarjat')),
+  backgammon: makeHundredSkins('backgammon', makeOrnateBackSkins('backgammon')),
+  hareeg: makeHundredSkins('hareeg', makeOrnateBackSkins('hareeg')),
 };
 
 export function getSkinsForGame(gameId: GameId): GameSkin[] {
   return ALL_GAME_SKINS[gameId] ?? [];
+}
+
+export function getGameSkinPrice(skin: GameSkin): number {
+  if (skin.free) return 0;
+  return Math.round(150 + ((skin.index - 4) * 49_850) / 96);
 }
 
 export function getDefaultUnlockedSkinIdsForGame(gameId: GameId): string[] {

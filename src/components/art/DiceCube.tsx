@@ -7,11 +7,11 @@ const PIP_LAYOUTS: Record<number, [number, number][]> = {
   6: [[28, 24], [72, 24], [28, 50], [72, 50], [28, 76], [72, 76]],
 };
 
-function DiceFace({ value }: { value: number }) {
+function DiceFace({ value, pipColor }: { value: number; pipColor: string }) {
   return (
     <svg viewBox="0 0 100 100" className="h-full w-full" aria-hidden="true">
       {(PIP_LAYOUTS[value] ?? PIP_LAYOUTS[1]).map(([cx, cy], index) => (
-        <circle key={index} cx={cx} cy={cy} r="10" fill="#18231C" />
+        <circle key={index} cx={cx} cy={cy} r="10" fill={pipColor} />
       ))}
     </svg>
   );
@@ -20,9 +20,11 @@ function DiceFace({ value }: { value: number }) {
 export function DiceCube({
   value,
   rolling = false,
+  pipColor = '#18231C',
 }: {
   value: number;
   rolling?: boolean;
+  pipColor?: string;
 }) {
   const faceValues = Array.from({ length: 6 }, (_, offset) => ((value - 1 + offset) % 6) + 1);
   const visibleFaces = ['front', 'right', 'top', 'left', 'bottom', 'back'].map((side, index) => ({
@@ -35,7 +37,7 @@ export function DiceCube({
       <span className={`dice-cube${rolling ? ' dice-cube-roll' : ''}`}>
         {visibleFaces.map(({ side, value: faceValue }) => (
           <span key={side} className={`dice-cube-face dice-cube-face-${side}`}>
-            <DiceFace value={faceValue} />
+            <DiceFace value={faceValue} pipColor={pipColor} />
           </span>
         ))}
       </span>

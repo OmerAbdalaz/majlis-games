@@ -1,4 +1,4 @@
-import { Check, Coins, Trophy, X } from 'lucide-react';
+import { Check, Coins, Lock, Trophy, X } from 'lucide-react';
 import { GAME_LEVELS_12, GAMES_MAP, type GameId } from '../types/games';
 import { sfx } from '../utils/sound';
 
@@ -76,11 +76,14 @@ export function LevelPickerModal({
           {GAME_LEVELS_12.map((lv) => {
             const active = selectedLevel === lv.level;
             const done = completedSet.has(lv.level);
+            const unlocked = lv.level === 1 || done || completedSet.has(lv.level - 1);
             return (
               <button
                 key={lv.level}
                 type="button"
+                disabled={!unlocked}
                 onClick={() => {
+                  if (!unlocked) return;
                   sfx.tap();
                   onSelect(lv.level);
                   onClose();
@@ -90,7 +93,9 @@ export function LevelPickerModal({
                     ? 'bg-gradient-to-b from-[#D4AF37] to-[#A67E1A] border-[#FFF3BF] text-[#09241A] shadow-lg'
                     : done
                       ? 'bg-[#15503A] border-[#34D399]/55 text-[#F5EFE0] hover:border-[#F5DC84]'
-                      : 'bg-[#09261B] border-[#D4AF37]/25 text-[#F5EFE0] hover:border-[#D4AF37]/65 hover:bg-[#103D2C]'
+                      : unlocked
+                        ? 'bg-[#09261B] border-[#D4AF37]/25 text-[#F5EFE0] hover:border-[#D4AF37]/65 hover:bg-[#103D2C]'
+                        : 'bg-[#071E15] border-white/10 text-[#77877D] cursor-not-allowed'
                 }`}
               >
                 {done && (
@@ -106,6 +111,7 @@ export function LevelPickerModal({
                 <span className="text-xs font-extrabold tabular-nums">
                   المستوى {lv.level}
                 </span>
+                {!unlocked && <Lock className="h-3.5 w-3.5" aria-label="مقفل" />}
                 <span
                   className={`text-xs font-bold leading-tight ${
                     active ? 'text-[#0A2E20]' : 'text-[#F5DC84]'

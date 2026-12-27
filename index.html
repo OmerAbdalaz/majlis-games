@@ -4,41 +4,15 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
     <meta name="theme-color" content="#0A2E20" />
-    <title>سيجة وكوتشينة: ألعاب سودانية 7 في 1</title>
-    <link rel="icon" type="image/svg+xml" href="/assets/app-icon.svg" />
+    <title>مجلس الألعاب: ألعاب سودانية وعالمية</title>
+    <link rel="icon" type="image/png" sizes="512x512" href="/app-icon.png" />
+    <link rel="apple-touch-icon" href="/app-icon.png" />
+    <link rel="manifest" href="/manifest.json" />
     <meta name="description" content="سبع ألعاب لوحية وشعبية تعمل أوفلاين بالكامل مع قسم مستقل للعب أونلاين مع الأصدقاء." />
-    <meta property="og:title" content="سيجة وكوتشينة: ألعاب سودانية 7 في 1" />
+    <meta property="og:title" content="مجلس الألعاب: ألعاب سودانية وعالمية" />
     <meta property="og:description" content="سبع ألعاب لوحية وشعبية تعمل أوفلاين بالكامل مع قسم مستقل للعب أونلاين مع الأصدقاء." />
     <meta property="og:type" content="website" />
     <meta name="twitter:card" content="summary_large_image" />
-    <script>
-      (function () {
-        function isAiStudioPreview() {
-          try {
-            if (window.self !== window.top) return true;
-          } catch (e) {
-            return true;
-          }
-          var host = (window.location && window.location.hostname) || '';
-          if (/^ais-(dev|pre)-.*\.run\.app$/i.test(host)) return true;
-          if (/aistudio\.google\.com$/i.test(host)) return true;
-          return false;
-        }
-        function loadClickAdilla() {
-          if (isAiStudioPreview()) return;
-          if (!navigator.onLine) return;
-          if (document.getElementById('clickadilla-sdk')) return;
-          var s = document.createElement('script');
-          s.id = 'clickadilla-sdk';
-          s.async = true;
-          s.src = 'https://wpadmngr.com';
-          s.setAttribute('data-admpid', '477570');
-          document.head.appendChild(s);
-        }
-        loadClickAdilla();
-        window.addEventListener('online', loadClickAdilla);
-      })();
-    </script>
   </head>
   <body class="bg-[#071F16] text-[#F5EFE0] antialiased selection:bg-[#D4AF37]/30 selection:text-[#F5EFE0]">
     <div id="root"></div>

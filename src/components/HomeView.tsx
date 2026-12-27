@@ -57,10 +57,10 @@ export function HomeView({
     <div className="min-h-full heritage-surface-pattern pb-24">
       <div className="mx-auto max-w-5xl px-4 pt-safe sm:px-6">
         {/* Clean compact header with live Coin Balance */}
-        <header className="flex items-center justify-between gap-3 py-4">
-          <div className="flex items-center gap-3 min-w-0">
+        <header className="flex flex-wrap items-center justify-between gap-3 py-4">
+          <div className="flex items-center gap-3">
             <BrandLogo size={40} />
-            <h1 className="text-xl sm:text-2xl font-extrabold text-[#F5EFE0] whitespace-nowrap truncate">
+            <h1 className="text-lg sm:text-2xl font-extrabold text-[#F5EFE0] whitespace-nowrap">
               مجلس الألعاب
             </h1>
           </div>

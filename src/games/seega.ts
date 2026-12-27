@@ -267,19 +267,16 @@ export function applySeegaMove(state: SeegaState, move: SeegaMove): SeegaState |
       lastMove: { from: [fr, fc], to: [tr, tc], captured },
     };
   }
-  // A capture keeps the turn, whether or not the same piece can capture again.
+  // A capture continues only when this same piece can capture again.
   if (captured.length > 0) {
-    const sameTurnState: SeegaState = {
-      ...state,
-      board,
-      chainFrom: null,
-      counts,
-      noCaptureTurns: 0,
-      lastMove: { from: [fr, fc], to: [tr, tc], captured },
-    };
-    if (getSeegaValidMoves(sameTurnState).length > 0) {
+    if (getSeegaChainCaptureMoves(board, tr, tc, state.turn).length > 0) {
       return {
-        ...sameTurnState,
+        ...state,
+        board,
+        chainFrom: [tr, tc],
+        counts,
+        noCaptureTurns: 0,
+        lastMove: { from: [fr, fc], to: [tr, tc], captured },
       };
     }
   }

@@ -138,7 +138,7 @@ function CornerPlayerDiceBox({
             : '0 3px 0 #8F7C51, 0 4px 8px rgba(0, 0, 0, 0.42), inset 0 1px 2px rgba(255, 255, 255, 0.85)',
         }}
       >
-        <DiceCube value={shownFace} rolling={rolling} />
+        <DiceCube value={shownFace} rolling={rolling} pipColor={meta.dotColor} />
       </button>
 
       {/* Player Meta Label beside the Die */}
@@ -299,6 +299,12 @@ export function LudoBoard({
   const home2Set = new Set(LUDO_HOME_PATH[2].slice(0, 5).map(([r, c]) => `${r}-${c}`));
   const home3Set = new Set(LUDO_HOME_PATH[3].slice(0, 5).map(([r, c]) => `${r}-${c}`));
   const home4Set = new Set(LUDO_HOME_PATH[4].slice(0, 5).map(([r, c]) => `${r}-${c}`));
+  const finishPositions: Record<LudoPlayerNum, string> = {
+    1: 'bottom-[7%] left-1/2 -translate-x-1/2',
+    2: 'top-[7%] left-1/2 -translate-x-1/2',
+    3: 'left-[5%] top-1/2 -translate-y-1/2',
+    4: 'right-[5%] top-1/2 -translate-y-1/2',
+  };
 
   const activeMeta = LUDO_PLAYER_META[state.turn];
   const centerBannerText = state.winner
@@ -685,6 +691,29 @@ export function LudoBoard({
                 strokeLinejoin="round"
               />
             </svg>
+            <div
+              className="pointer-events-none absolute inset-0 z-10"
+              style={{ transform: `rotate(${cornerSlots.centerDeg}deg)` }}
+              aria-label="القطع التي وصلت إلى مثلث النهاية"
+            >
+              {activePlayers.map((player) => (
+                <div
+                  key={player}
+                  className={`absolute flex max-w-[42%] flex-wrap items-center justify-center gap-[2px] ${finishPositions[player]}`}
+                  aria-label={`${LUDO_PLAYER_META[player].name}: ${finishedOf(player)} قطع وصلت`}
+                >
+                  {getLudoTokens(state.tokens, player).map((progress, index) =>
+                    progress === 56 ? (
+                      <span
+                        key={index}
+                        className="h-[7px] w-[7px] rounded-full border border-white/80 shadow-sm"
+                        style={{ backgroundColor: LUDO_PLAYER_META[player].dotColor }}
+                      />
+                    ) : null,
+                  )}
+                </div>
+              ))}
+            </div>
           </div>
         </div>
       </Board25DFrame>

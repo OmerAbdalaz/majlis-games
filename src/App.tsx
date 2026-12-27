@@ -4,7 +4,7 @@ import { BottomNav } from './components/BottomNav';
 import { DailyRewardModal } from './components/DailyRewardModal';
 import { GameScreen } from './components/GameScreen';
 import { HomeView } from './components/HomeView';
-import { InAppAdModal, OfflineAdNotice } from './components/InAppAdModal';
+import { OfflineAdNotice } from './components/OfflineAdNotice';
 import { OnlineView } from './components/OnlineView';
 import { PreGameSetupModal } from './components/PreGameSetupModal';
 import { ShopView } from './components/ShopView';
@@ -22,7 +22,7 @@ import {
   type PlayMode,
 } from './types/games';
 import type { LudoPlayerNum } from './games/ludo';
-import type { GameSkin } from './data/skins';
+import { getGameSkinPrice, type GameSkin } from './data/skins';
 import { preloadGameSounds, setSoundMuted, setTauntMuted, sfx } from './utils/sound';
 import { requestWortisePrivacyChoices, showWortiseRewardedAd } from './utils/wortiseAds';
 import {
@@ -38,6 +38,7 @@ import {
   loadHints,
   loadIs3DView,
   loadLastOfflineMode,
+  loadMatchStake,
   loadMatchHistory,
   loadMuted,
   loadPieceTheme,
@@ -52,6 +53,7 @@ import {
   saveHints,
   saveIs3DView,
   saveLastOfflineMode,
+  saveMatchStake,
   saveMuted,
   savePieceTheme,
   savePlayerName,
@@ -106,6 +108,8 @@ export default function App() {
     return Object.fromEntries(ids.map((id) => [id, loadCompletedLevels(id)]));
   });
   const [coins, setCoins] = useState<number>(() => loadCoins());
+  const [selectedStake, setSelectedStake] = useState<number>(() => loadMatchStake());
+  const [matchStake, setMatchStake] = useState(0);
   const [hints, setHints] = useState<number>(() => loadHints());
   const [muted, setMuted] = useState<boolean>(() => {
     const m = loadMuted();
@@ -125,16 +129,8 @@ export default function App() {
   const [equippedSkins, setEquippedSkins] = useState<Record<GameId, string>>(() =>
     loadEquippedSkins(),
   );
-  const [adModal, setAdModal] = useState<{
-    open: boolean;
-    isRewarded: boolean;
-    rewardAmount: number;
-    skinName?: string;
-    onGranted?: (coins: number) => void;
-    onSkinGranted?: () => void;
-  } | null>(null);
   const [offlineAdMsg, setOfflineAdMsg] = useState<string | null>(null);
-  const interstitialTimerRef = useRef<number | null>(null);
+  const [returningToHome, setReturningToHome] = useState(false);
 
   const onlineEnabled = true;
   const socket = useOnlineSocket(onlineEnabled);
@@ -155,7 +151,6 @@ export default function App() {
     activeOfflineGame,
     inOnlineMatch,
     showExitConfirm,
-    adModalOpen: Boolean(adModal?.open),
   });
   stateRef.current = {
     activeTab,
@@ -163,7 +158,6 @@ export default function App() {
     activeOfflineGame,
     inOnlineMatch,
     showExitConfirm,
-    adModalOpen: Boolean(adModal?.open),
   };
 
   const ignoreNextPopRef = useRef(false);
@@ -172,9 +166,6 @@ export default function App() {
 
   useEffect(() => {
     preloadGameSounds();
-    return () => {
-      if (interstitialTimerRef.current) window.clearTimeout(interstitialTimerRef.current);
-    };
   }, []);
 
   // Initialize a history guard state at app boot for Android Back button interception
@@ -190,32 +181,26 @@ export default function App() {
 
       const curr = stateRef.current;
 
-      // 0. Keep player inside the app while the 5-second in-app ad countdown is active
-      if (curr.adModalOpen) {
-        window.history.pushState({ majlis: 'home' }, '');
-        return;
-      }
-
       // 1. If exit modal is open, cancel it and keep player on Home
       if (curr.showExitConfirm) {
         setShowExitConfirm(false);
+        setReturningToHome(false);
         window.history.pushState({ majlis: 'home' }, '');
         return;
       }
 
-      // 2. If inside an online match, step back to the online lobby/home
+      // 2. Confirm before leaving an online match for the home screen.
       if (curr.inOnlineMatch) {
-        leaveRoomRef.current();
-        setInOnlineMatch(false);
-        setActiveTab('games');
+        setReturningToHome(true);
+        setShowExitConfirm(true);
         window.history.pushState({ majlis: 'home' }, '');
         return;
       }
 
-      // 3. If inside any offline game, step back to main menu
+      // 3. Confirm before leaving an offline game for the home screen.
       if (curr.activeOfflineGame) {
-        setActiveOfflineGame(null);
-        setActiveTab('games');
+        setReturningToHome(true);
+        setShowExitConfirm(true);
         window.history.pushState({ majlis: 'home' }, '');
         return;
       }
@@ -365,16 +350,7 @@ export default function App() {
       });
       return;
     }
-    if (interstitialTimerRef.current) {
-      window.clearTimeout(interstitialTimerRef.current);
-      interstitialTimerRef.current = null;
-    }
-    setAdModal({
-      open: true,
-      isRewarded: true,
-      rewardAmount,
-      onGranted,
-    });
+    setOfflineAdMsg('إعلان Wortise غير متاح على هذا الجهاز؛ لم تتم إضافة أي كوينز.');
   }, []);
 
   const handleEquipSkin = useCallback((gameId: GameId, skinId: string) => {
@@ -404,64 +380,12 @@ export default function App() {
       });
       return;
     }
-    if (interstitialTimerRef.current) {
-      window.clearTimeout(interstitialTimerRef.current);
-      interstitialTimerRef.current = null;
-    }
-    setAdModal({
-      open: true,
-      isRewarded: true,
-      rewardAmount: 0,
-      skinName: skin.name,
-      onSkinGranted: () => {
-        setUnlockedSkins(unlockGameSkin(gameId, skin.id));
-        setEquippedSkins(equipGameSkin(gameId, skin.id));
-      },
-    });
+    setOfflineAdMsg(`إعلان Wortise غير متاح على هذا الجهاز؛ لم تُفتح تشكيلة «${skin.name}».`);
   }, []);
 
   const handleRoundCompleted = useCallback(() => {
-    const count = incrementRoundsCompleted();
-    if (count % 2 !== 0) return;
-    if (typeof navigator !== 'undefined' && !navigator.onLine) return;
-    if (stateRef.current.adModalOpen) return;
-
-    if (interstitialTimerRef.current) {
-      window.clearTimeout(interstitialTimerRef.current);
-    }
-    interstitialTimerRef.current = window.setTimeout(() => {
-      interstitialTimerRef.current = null;
-      if (stateRef.current.adModalOpen) return;
-      if (typeof navigator !== 'undefined' && !navigator.onLine) return;
-      setAdModal({
-        open: true,
-        isRewarded: false,
-        rewardAmount: 0,
-      });
-    }, 650);
+    incrementRoundsCompleted();
   }, []);
-
-  const handleCloseAdModal = useCallback(
-    (earnedReward: boolean) => {
-      const curr = adModal;
-      setAdModal(null);
-      if (!curr || !earnedReward) return;
-      if (curr.onSkinGranted) {
-        sfx.coin();
-        curr.onSkinGranted();
-        return;
-      }
-      if (curr.isRewarded) {
-        if (curr.rewardAmount > 0) sfx.coin();
-        if (curr.onGranted) {
-          curr.onGranted(curr.rewardAmount);
-        } else if (curr.rewardAmount > 0) {
-          handleAwardCoins(curr.rewardAmount);
-        }
-      }
-    },
-    [adModal, handleAwardCoins],
-  );
 
   const handleConsumeHint = useCallback((): boolean => {
     if (hints <= 0) return false;
@@ -521,8 +445,22 @@ export default function App() {
   const handleMatchEnd = useCallback(
     (gameId: GameId, mode: PlayMode, result: 'win' | 'loss' | 'draw' | 'p1' | 'p2') => {
       setHistory(appendMatchRecord({ gameId, mode, result }));
+      if (mode === 'online' || matchStake === 0) return;
+      const payout = result === 'draw'
+        ? matchStake
+        : result === 'win' || result === 'p1'
+          ? matchStake * 2
+          : 0;
+      if (payout > 0) {
+        setCoins((previous) => {
+          const next = previous + payout;
+          saveCoins(next);
+          return next;
+        });
+      }
+      setMatchStake(0);
     },
-    [],
+    [matchStake],
   );
 
   const handleClearHistory = useCallback(() => {
@@ -530,13 +468,15 @@ export default function App() {
     setHistory([]);
   }, []);
 
-  const handleConfirmExit = useCallback(() => {
+  const handleConfirmBack = useCallback(() => {
     setShowExitConfirm(false);
-    ignoreNextPopRef.current = true;
-    window.history.go(-2);
-    window.setTimeout(() => {
-      window.close();
-    }, 150);
+    setReturningToHome(false);
+    if (stateRef.current.inOnlineMatch) leaveRoomRef.current();
+    setInOnlineMatch(false);
+    setActiveOfflineGame(null);
+    setSetupGameId(null);
+    setActiveTab('games');
+    window.history.pushState({ majlis: 'home' }, '');
   }, []);
 
   const isPlayingOnline = inOnlineMatch && socket.activeRoom !== null;
@@ -561,6 +501,7 @@ export default function App() {
               initialGameId={onlineSelectedGameId}
               playerName={playerName}
               connState={socket.connState}
+              onRetryConnection={socket.retryConnection}
               publicRooms={socket.publicRooms}
               activeRoom={socket.activeRoom}
               errorMsg={socket.errorMsg}
@@ -585,7 +526,7 @@ export default function App() {
               }}
               onBuyHints={handleBuyHints}
               onBuySkin={(gameId, skin) => {
-                const price = skin.index * 50;
+                const price = getGameSkinPrice(skin);
                 if (coins < price || unlockedSkins[gameId]?.includes(skin.id)) return false;
                 setCoins((prev) => {
                   const next = Math.max(0, prev - price);
@@ -616,6 +557,9 @@ export default function App() {
 
           <PreGameSetupModal
             gameId={setupGameId}
+            coins={coins}
+            initialStake={selectedStake}
+            initialCompletedLevels={setupGameId ? completedLevels[setupGameId] ?? [] : []}
             initialDifficulty={aiDifficulty}
             initialSelectedLevel={
               setupGameId ? (selectedLevels[setupGameId] ?? 1) : 1
@@ -639,8 +583,21 @@ export default function App() {
               playerNames,
               pieceThemeId: selectedPieceTheme,
               selectedLevel,
+              stake,
               aiTimerEnabled: aiTimerEnabledForMatch,
             }) => {
+              if (coins < stake) {
+                setOfflineAdMsg('رصيدك غير كافٍ لطاولة الرهان المحددة.');
+                return;
+              }
+              setCoins((previous) => {
+                const next = Math.max(0, previous - stake);
+                saveCoins(next);
+                return next;
+              });
+              setMatchStake(stake);
+              setSelectedStake(stake);
+              saveMatchStake(stake);
               handleModeChange(chosenMode);
               handleDifficultyChange(difficulty);
               handleLudoPlayerCountChange(cnt);
@@ -760,11 +717,14 @@ export default function App() {
         />
       )}
 
-      {/* Exit Confirmation Dialog when pressing phone Back button on Main Screen */}
+      {/* Confirm phone Back navigation before returning to the main menu. */}
       {showExitConfirm && (
         <div
           className="fixed inset-0 z-[110] flex items-center justify-center bg-black/65 backdrop-blur-[2px] p-4"
-          onClick={() => setShowExitConfirm(false)}
+          onClick={() => {
+            setShowExitConfirm(false);
+            setReturningToHome(false);
+          }}
         >
           <div
             role="alertdialog"
@@ -774,7 +734,7 @@ export default function App() {
             onClick={(e) => e.stopPropagation()}
           >
             <h2 id="exit-dialog-title" className="text-lg font-extrabold text-[#F5EFE0]">
-              هل تريد الخروج من اللعبة؟
+              {returningToHome ? 'هل تريد العودة إلى القائمة الرئيسية؟' : 'هل تريد البقاء في التطبيق؟'}
             </h2>
             <div className="grid w-full grid-cols-2 gap-3">
               <button
@@ -782,20 +742,21 @@ export default function App() {
                 onClick={() => {
                   sfx.tap();
                   setShowExitConfirm(false);
+                  setReturningToHome(false);
                 }}
                 className="rounded-xl bg-[#082419] py-2.5 text-sm font-bold text-[#F5EFE0] border border-[#D4AF37]/30"
               >
-                إلغاء
+                {returningToHome ? 'متابعة اللعب' : 'إلغاء'}
               </button>
               <button
                 type="button"
                 onClick={() => {
                   sfx.tap();
-                  handleConfirmExit();
+                  handleConfirmBack();
                 }}
                 className="rounded-xl bg-[#D4AF37] py-2.5 text-sm font-extrabold text-[#0A2E20]"
               >
-                خروج
+                {returningToHome ? 'القائمة الرئيسية' : 'البقاء في التطبيق'}
               </button>
             </div>
           </div>
@@ -816,15 +777,6 @@ export default function App() {
           handleRequestRewardedAd(onGranted);
         }}
         onClose={() => setShowDailyReward(false)}
-      />
-
-      {/* ClickAdilla-only Sponsor Ad Modal (300x250 banner, 5s countdown, online-only) */}
-      <InAppAdModal
-        open={Boolean(adModal?.open)}
-        isRewarded={Boolean(adModal?.isRewarded)}
-        rewardAmount={adModal?.rewardAmount ?? AD_COIN_REWARD}
-        skinName={adModal?.skinName}
-        onClose={handleCloseAdModal}
       />
 
       <OfflineAdNotice message={offlineAdMsg} onClose={() => setOfflineAdMsg(null)} />
