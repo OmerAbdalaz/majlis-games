@@ -2,6 +2,7 @@ node_modules/
 build/
 dist/
 coverage/
+android/release.keystore
 .DS_Store
 *.log
 .env*

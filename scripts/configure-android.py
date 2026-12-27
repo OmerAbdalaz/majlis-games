@@ -93,6 +93,62 @@ def configure_gradle() -> None:
         "",
         app_text,
     )
+
+    if app_gradle.suffix == ".gradle":
+        signing_config = """signingConfigs {
+        release {
+            storeFile file(System.getenv("ANDROID_KEYSTORE_PATH"))
+            storePassword System.getenv("ANDROID_KEYSTORE_PASSWORD")
+            keyAlias System.getenv("ANDROID_KEY_ALIAS")
+            keyPassword System.getenv("ANDROID_KEY_PASSWORD")
+            enableV1Signing true
+            enableV2Signing true
+        }
+    }
+
+"""
+        release_signing = "signingConfig signingConfigs.release"
+    else:
+        signing_config = """signingConfigs {
+        create("release") {
+            storeFile = file(System.getenv("ANDROID_KEYSTORE_PATH") ?: error("ANDROID_KEYSTORE_PATH is required"))
+            storePassword = System.getenv("ANDROID_KEYSTORE_PASSWORD") ?: error("ANDROID_KEYSTORE_PASSWORD is required")
+            keyAlias = System.getenv("ANDROID_KEY_ALIAS") ?: error("ANDROID_KEY_ALIAS is required")
+            keyPassword = System.getenv("ANDROID_KEY_PASSWORD") ?: error("ANDROID_KEY_PASSWORD is required")
+            enableV1Signing = true
+            enableV2Signing = true
+        }
+    }
+
+"""
+        release_signing = 'signingConfig = signingConfigs.getByName("release")'
+
+    app_text, count = re.subn(
+        r"(?m)^([ \t]*)buildTypes[ \t]*\{",
+        lambda match: match.group(1) + signing_config + match.group(1) + "buildTypes {",
+        app_text,
+        count=1,
+    )
+    if count != 1:
+        raise RuntimeError(f"Could not find buildTypes block in {app_gradle}")
+
+    app_text, count = re.subn(
+        r"(?s)(buildTypes[ \t]*\{.*?)(^[ \t]*(?:getByName\(\"release\"\)|release)[ \t]*\{)",
+        lambda match: (
+            match.group(1)
+            + match.group(2)
+            + "\n"
+            + re.match(r"\s*", match.group(2)).group(0)
+            + "    "
+            + release_signing
+        ),
+        app_text,
+        count=1,
+        flags=re.MULTILINE,
+    )
+    if count != 1:
+        raise RuntimeError(f"Could not find release build type in {app_gradle}")
+
     dependency = (
         "implementation 'com.wortise:android-sdk:1.8.0'"
         if app_gradle.suffix == ".gradle"
