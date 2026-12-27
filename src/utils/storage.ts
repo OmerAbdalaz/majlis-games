@@ -20,6 +20,7 @@ const KEYS = {
   theme: 'majlis_piece_theme_v2',
   view3d: 'majlis_view_3d_v2',
   muted: 'majlis_sound_muted_v1',
+  haptics: 'majlis_haptics_enabled_v1',
   tauntMuted: 'majlis_taunt_muted_v1',
   playerName: 'majlis_player_name_v1',
   history: 'majlis_match_history_v2',
@@ -30,6 +31,7 @@ const KEYS = {
   levelSelected: 'majlis_level_selected_v1',
   levelCompleted: 'majlis_level_completed_v1',
   dailyReward: 'majlis_last_daily_reward_v1',
+  dailyRewardStreak: 'majlis_daily_reward_streak_v1',
   roundsCompleted: 'majlis_rounds_completed_v1',
   lastInterstitialAt: 'majlis_last_interstitial_at_v1',
   inviteCode: 'majlis_invite_code_v1',
@@ -99,6 +101,22 @@ export function saveMuted(value: boolean): void {
   }
 }
 
+export function loadHapticsEnabled(): boolean {
+  try {
+    return localStorage.getItem(KEYS.haptics) !== '0';
+  } catch {
+    return true;
+  }
+}
+
+export function saveHapticsEnabled(value: boolean): void {
+  try {
+    localStorage.setItem(KEYS.haptics, value ? '1' : '0');
+  } catch {
+    // ignore
+  }
+}
+
 export function loadTauntMuted(): boolean {
   try {
     return localStorage.getItem(KEYS.tauntMuted) === '1';
@@ -159,7 +177,7 @@ export function loadCoins(): number {
   } catch {
     // ignore
   }
-  return 50; // Welcome starter coins
+  return 500; // Welcome starter coins
 }
 
 export function saveCoins(value: number): void {
@@ -284,12 +302,32 @@ export function canClaimDailyReward(): boolean {
   }
 }
 
-export function markDailyRewardClaimed(): void {
+export function getNextDailyRewardDay(): number {
+  try {
+    const last = Number(localStorage.getItem(KEYS.dailyReward));
+    if (!Number.isFinite(last) || last <= 0) return 1;
+    const elapsed = Date.now() - last;
+    if (elapsed < DAY_MS) return 1;
+    if (elapsed >= DAY_MS * 2) return 1;
+    const currentDay = Number(localStorage.getItem(KEYS.dailyRewardStreak));
+    const validDay = Number.isInteger(currentDay) && currentDay >= 1 && currentDay <= 7
+      ? currentDay
+      : 1;
+    return validDay === 7 ? 1 : validDay + 1;
+  } catch {
+    return 1;
+  }
+}
+
+export function markDailyRewardClaimed(): number {
+  const claimedDay = getNextDailyRewardDay();
   try {
     localStorage.setItem(KEYS.dailyReward, String(Date.now()));
+    localStorage.setItem(KEYS.dailyRewardStreak, String(claimedDay));
   } catch {
     // ignore
   }
+  return claimedDay;
 }
 
 export function incrementRoundsCompleted(): number {

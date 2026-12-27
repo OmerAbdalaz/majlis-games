@@ -21,6 +21,7 @@ import {
   Trophy,
   Undo2,
   Users,
+  Vibrate,
   Volume2,
   VolumeX,
   X,
@@ -53,6 +54,7 @@ import {
 import { LevelPickerModal } from './LevelPickerModal';
 import { PiecesSheet } from './PiecesSheet';
 import { RulesModal } from './RulesModal';
+import { IsolatedIframeBanner } from './IsolatedIframeBanner';
 import { createInitialGameState } from '../games/registry';
 import { applySeegaMove, getSeegaBestMove, type SeegaMove, type SeegaState } from '../games/seega';
 import {
@@ -149,8 +151,8 @@ interface GameScreenProps {
   unlockedSkinIds: string[];
   equippedSkinId: string;
   is3DView: boolean;
-  topBannerVisible?: boolean;
   muted: boolean;
+  hapticsEnabled: boolean;
   tauntMuted?: boolean;
   aiTimerEnabled?: boolean;
   onlineRoom?: ActiveOnlineRoom | null;
@@ -165,6 +167,7 @@ interface GameScreenProps {
   onRequestSkinUnlockAd: (skin: GameSkin) => void;
   onToggle3D: (value: boolean) => void;
   onToggleMute: () => void;
+  onToggleHaptics: () => void;
   onToggleTauntMute?: () => void;
   onBack: () => void;
   onAwardCoins: (amount: number) => void;
@@ -235,8 +238,8 @@ export function GameScreen({
   unlockedSkinIds,
   equippedSkinId,
   is3DView,
-  topBannerVisible = false,
   muted,
+  hapticsEnabled,
   tauntMuted = false,
   aiTimerEnabled = false,
   onlineRoom,
@@ -250,6 +253,7 @@ export function GameScreen({
   onRequestSkinUnlockAd,
   onToggle3D,
   onToggleMute,
+  onToggleHaptics,
   onToggleTauntMute,
   onBack,
   onAwardCoins,
@@ -515,8 +519,10 @@ export function GameScreen({
       window.setTimeout(() => sfx.draw(), 160);
       onMatchEnd?.(gameId, mode, 'draw');
     } else if (mode === 'local') {
-      window.setTimeout(() => sfx.win(), 160);
-      if ('vibrate' in navigator) navigator.vibrate([35, 35, 65]);
+      window.setTimeout(() => {
+        if (gameId === 'chess' && (state as ChessState)?.check) sfx.checkmate();
+        sfx.win();
+      }, 160);
       onAwardCoins(WIN_COIN_REWARD);
       setEarnedReward(WIN_COIN_REWARD);
       onMatchEnd?.(gameId, mode, snap.winner === 1 ? 'p1' : 'p2');
@@ -524,8 +530,10 @@ export function GameScreen({
       const targetWinPlayer = gameId === 'ludo' && mode === 'ai' ? humanLudoPlayer : myPlayer;
       const won = snap.winner === targetWinPlayer;
       if (won) {
-        window.setTimeout(() => sfx.win(), 160);
-        if ('vibrate' in navigator) navigator.vibrate([35, 35, 65]);
+        window.setTimeout(() => {
+          if (gameId === 'chess' && (state as ChessState)?.check) sfx.checkmate();
+          sfx.win();
+        }, 160);
         const reward = usesLevelSystem ? currentLevelInfo.rewardCoins : WIN_COIN_REWARD;
         onAwardCoins(reward);
         setEarnedReward(reward);
@@ -545,6 +553,7 @@ export function GameScreen({
     onRoundCompleted?.();
   }, [
     snap.winner,
+    state,
     gameId,
     mode,
     myPlayer,
@@ -560,11 +569,12 @@ export function GameScreen({
   ]);
 
   const commitState = useCallback(
-    (next: unknown, soundType: 'move' | 'capture' | 'castle' | 'dice' = 'move') => {
+    (next: unknown, soundType: 'move' | 'capture' | 'castle' | 'dice' | 'crown' = 'move') => {
       if (!next) return;
-      if (soundType === 'capture') sfx.capture();
+      if (soundType === 'capture') sfx.captureForGame(gameId);
       else if (soundType === 'castle') sfx.castle();
       else if (soundType === 'dice') sfx.dice();
+      else if (soundType === 'crown') sfx.crown();
       else sfx.moveForGame(gameId);
       clearHint();
 
@@ -610,11 +620,12 @@ export function GameScreen({
       const runStep = () => {
         const targetProg = steps[stepIndex];
         const isFinalStep = stepIndex >= steps.length - 1;
+        sfx.ludoHop(stepIndex / Math.max(steps.length - 1, 1));
 
         if (isFinalStep) {
           ludoHopTimerRef.current = null;
           if (finalNext.lastMove?.captured) sfx.capture();
-          else sfx.moveForGame('ludo');
+          else if (getLudoTokens(finalNext.tokens, player)[tokenIdx] === 56) sfx.ludoHome();
 
           setLudoHopState(null);
           if (isOnline) {
@@ -636,8 +647,7 @@ export function GameScreen({
           return;
         }
 
-        // Play Move sound and display pawn hop on every intermediate square
-        sfx.moveForGame('ludo');
+        // Display each pawn hop after playing its short pop.
         const updatedPlayerTokens = [...getLudoTokens(baseState.tokens, player)];
         updatedPlayerTokens[tokenIdx] = targetProg;
         const nextTokens = {
@@ -694,6 +704,7 @@ export function GameScreen({
       let next: unknown = null;
       let isCapture = false;
       let isCastle = false;
+      let isCrown = false;
 
       if (gameId === 'seega') {
         const st = localState as SeegaState;
@@ -729,7 +740,12 @@ export function GameScreen({
         const m = pickCheckersLevelMove(st, selectedLevel);
         if (m) {
           isCapture = Boolean(m.captured);
-          next = applyCheckersMove(st, m);
+          const nextCheckers = applyCheckersMove(st, m);
+          isCrown = Boolean(
+            nextCheckers && st.board[m.from[0]][m.from[1]] < 3 &&
+            (nextCheckers.board[m.to[0]][m.to[1]] === 3 || nextCheckers.board[m.to[0]][m.to[1]] === 4),
+          );
+          next = nextCheckers;
         }
       } else if (gameId === 'ludo') {
         const st = localState as LudoState;
@@ -805,8 +821,12 @@ export function GameScreen({
       }
 
       if (next) {
-        if (isCapture) sfx.capture();
+        if (isCapture) {
+          sfx.captureForGame(gameId);
+          if (isCrown) sfx.crown();
+        }
         else if (isCastle) sfx.castle();
+        else if (isCrown) sfx.crown();
         else sfx.moveForGame(gameId);
         setLocalState(next);
       }
@@ -1251,7 +1271,7 @@ export function GameScreen({
     <div
       className={`game-screen-root fixed inset-0 z-50 flex h-[100dvh] max-h-[100dvh] flex-col overflow-hidden select-none ${
         gameChromeVisible ? '' : 'game-screen-immersive'
-      } ${topBannerVisible ? 'pt-[56px]' : ''}`}
+      }`}
       style={{
         background:
           'radial-gradient(ellipse 88% 58% at 50% 48%, #074C3E 0%, #032B24 44%, #021716 78%, #010D0E 100%)',
@@ -1259,9 +1279,10 @@ export function GameScreen({
     >
       {gameChromeVisible && (
         <>
+      <IsolatedIframeBanner />
       {/* Top Luxury Wooden Header Plank with Gleaming Gold Bottom Trim */}
       <header
-        className="relative z-40 flex shrink-0 items-center justify-between gap-2 px-2 pt-safe pb-1 sm:px-4"
+        className="relative z-40 flex shrink-0 items-center justify-between gap-2 px-2 pb-1 sm:px-4"
         style={{
           backgroundImage: `linear-gradient(180deg, rgba(22, 8, 2, 0.72) 0%, rgba(120, 58, 16, 0.14) 45%, rgba(28, 10, 2, 0.62) 100%), ${WOOD_HEADER_SVG}`,
           backgroundSize: 'cover, 300px 120px',
@@ -1688,8 +1709,14 @@ export function GameScreen({
               hint={hint as CheckersMove | null}
               flipped={isOnline && onlineRoom?.myPlayer === 2}
               onMove={(m) => {
-                const next = applyCheckersMove(state as CheckersState, m);
-                commitState(next, m.captured ? 'capture' : 'move');
+                const current = state as CheckersState;
+                const next = applyCheckersMove(current, m);
+                const promoted = Boolean(
+                  next && current.board[m.from[0]][m.from[1]] < 3 &&
+                  (next.board[m.to[0]][m.to[1]] === 3 || next.board[m.to[0]][m.to[1]] === 4),
+                );
+                if (promoted && m.captured) sfx.capture();
+                commitState(next, promoted ? 'crown' : m.captured ? 'capture' : 'move');
               }}
             />
           )}
@@ -2007,14 +2034,28 @@ export function GameScreen({
                 onToggleMute();
                 if (muted) sfx.tap();
               }}
+              aria-pressed={!muted}
               className="flex w-full items-center justify-between rounded-xl border border-[#D4AF37]/30 bg-[#0B3123] px-4 py-3 text-sm font-bold text-[#F5EFE0] hover:border-[#F5DC84]/60"
             >
-              <span>الصوت والاهتزاز</span>
+              <span>الأصوات</span>
               {muted ? (
                 <VolumeX className="h-5 w-5 text-[#FCA5A5]" />
               ) : (
                 <Volume2 className="h-5 w-5 text-[#6EE7B7]" />
               )}
+            </button>
+
+            <button
+              type="button"
+              onClick={() => {
+                sfx.tap();
+                onToggleHaptics();
+              }}
+              aria-pressed={hapticsEnabled}
+              className="flex w-full items-center justify-between rounded-xl border border-[#D4AF37]/30 bg-[#0B3123] px-4 py-3 text-sm font-bold text-[#F5EFE0] hover:border-[#F5DC84]/60"
+            >
+              <span>الاهتزاز</span>
+              <Vibrate className={`h-5 w-5 ${hapticsEnabled ? 'text-[#6EE7B7]' : 'text-[#FCA5A5]'}`} />
             </button>
 
             {onToggleTauntMute && (

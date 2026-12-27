@@ -23,10 +23,14 @@ import {
 } from './types/games';
 import type { LudoPlayerNum } from './games/ludo';
 import { getGameSkinPrice, type GameSkin } from './data/skins';
-import { preloadGameSounds, setSoundMuted, setTauntMuted, sfx } from './utils/sound';
+import {
+  setHapticsEnabled,
+  setSoundMuted,
+  setTauntMuted,
+  sfx,
+} from './utils/sound';
 import {
   requestWortisePrivacyChoices,
-  setWortiseBannerVisible,
   showWortiseInterstitialAd,
   showWortiseRewardedAd,
 } from './utils/wortiseAds';
@@ -35,6 +39,7 @@ import {
   canClaimDailyReward,
   clearMatchHistory,
   equipGameSkin,
+  getNextDailyRewardDay,
   incrementRoundsCompleted,
   getOrCreateInviteCode,
   loadLastInterstitialAt,
@@ -43,6 +48,7 @@ import {
   loadCompletedLevels,
   loadEquippedSkins,
   loadHints,
+  loadHapticsEnabled,
   loadIs3DView,
   loadLastOfflineMode,
   loadMatchStake,
@@ -58,6 +64,7 @@ import {
   saveAiDifficulty,
   saveCoins,
   saveHints,
+  saveHapticsEnabled,
   saveLastInterstitialAt,
   saveIs3DView,
   saveLastOfflineMode,
@@ -126,6 +133,11 @@ export default function App() {
     setSoundMuted(m);
     return m;
   });
+  const [hapticsEnabled, setHapticsEnabledState] = useState<boolean>(() => {
+    const enabled = loadHapticsEnabled();
+    setHapticsEnabled(enabled);
+    return enabled;
+  });
   const [tauntMuted, setTauntMutedState] = useState<boolean>(() => {
     const tm = loadTauntMuted();
     setTauntMuted(tm);
@@ -174,10 +186,6 @@ export default function App() {
   const exitToastTimerRef = useRef<number | null>(null);
   const leaveRoomRef = useRef(socket.leaveRoom);
   leaveRoomRef.current = socket.leaveRoom;
-
-  useEffect(() => {
-    preloadGameSounds();
-  }, []);
 
   // Initialize a history guard state at app boot for Android Back button interception
   useEffect(() => {
@@ -500,6 +508,15 @@ export default function App() {
     });
   }, []);
 
+  const handleToggleHaptics = useCallback(() => {
+    setHapticsEnabledState((prev) => {
+      const next = !prev;
+      setHapticsEnabled(next);
+      saveHapticsEnabled(next);
+      return next;
+    });
+  }, []);
+
   const handlePrivacyChoices = useCallback(() => {
     if (!requestWortisePrivacyChoices()) {
       setOfflineAdMsg('خيارات الخصوصية متاحة في تطبيق أندرويد فقط.');
@@ -558,15 +575,6 @@ export default function App() {
 
   const isPlayingOnline = inOnlineMatch && socket.activeRoom !== null;
   const isPlayingOffline = activeOfflineGame !== null;
-  const isInMatch = !showSplash && (isPlayingOffline || isPlayingOnline);
-  const [topBannerVisible, setTopBannerVisible] = useState(false);
-
-  useEffect(() => {
-    setTopBannerVisible(setWortiseBannerVisible(isInMatch));
-    return () => {
-      setWortiseBannerVisible(false);
-    };
-  }, [isInMatch]);
 
   return (
     <div className="min-h-full bg-[#071F16] text-[#F5EFE0]">
@@ -721,9 +729,9 @@ export default function App() {
           equippedSkinId={equippedSkins[activeOfflineGame] ?? ''}
           is3DView={is3DView}
           muted={muted}
+          hapticsEnabled={hapticsEnabled}
           tauntMuted={tauntMuted}
           aiTimerEnabled={aiTimerEnabled}
-          topBannerVisible={topBannerVisible}
           onModeChange={handleModeChange}
           onDifficultyChange={handleDifficultyChange}
           onSelectLevel={handleSelectLevel}
@@ -733,6 +741,7 @@ export default function App() {
           onRequestSkinUnlockAd={(skin) => handleRequestSkinUnlockAd(activeOfflineGame, skin)}
           onToggle3D={handleToggle3D}
           onToggleMute={handleToggleMute}
+          onToggleHaptics={handleToggleHaptics}
           onToggleTauntMute={handleToggleTauntMute}
           onBack={closeOfflineGame}
           onAwardCoins={handleAwardCoins}
@@ -752,7 +761,6 @@ export default function App() {
           gameId={socket.activeRoom.gameId}
           mode="online"
           aiDifficulty={aiDifficulty}
-          topBannerVisible={topBannerVisible}
           selectedLevel={selectedLevels[socket.activeRoom.gameId] ?? 1}
           completedLevels={completedLevels[socket.activeRoom.gameId] ?? []}
           coins={coins}
@@ -762,6 +770,7 @@ export default function App() {
           equippedSkinId={equippedSkins[socket.activeRoom.gameId] ?? ''}
           is3DView={is3DView}
           muted={muted}
+          hapticsEnabled={hapticsEnabled}
           tauntMuted={tauntMuted}
           onlineRoom={socket.activeRoom}
           incomingTaunt={socket.incomingTaunt}
@@ -773,6 +782,7 @@ export default function App() {
           }
           onToggle3D={handleToggle3D}
           onToggleMute={handleToggleMute}
+          onToggleHaptics={handleToggleHaptics}
           onToggleTauntMute={handleToggleTauntMute}
           onBack={() => {
             socket.leaveRoom();
@@ -864,6 +874,7 @@ export default function App() {
       {/* Daily Reward Popup (appears once every 24 hours on launch) */}
       <DailyRewardModal
         open={!showSplash && showDailyReward}
+        day={getNextDailyRewardDay()}
         onClaimFree={(amount) => {
           markDailyRewardClaimed();
           handleAwardCoins(amount);
