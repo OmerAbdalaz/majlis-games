@@ -100,12 +100,10 @@ import {
 } from '../games/backgammon';
 import {
   applyHareegMove,
-  drawHareegCard,
   getHareegBestMove,
+  getHareegScore,
   getValidHareegCards,
-  passHareegTurn,
   type HareegCard,
-  type HareegColor,
   type HareegState,
 } from '../games/hareeg';
 import {
@@ -149,6 +147,7 @@ interface GameScreenProps {
   unlockedSkinIds: string[];
   equippedSkinId: string;
   is3DView: boolean;
+  topBannerVisible?: boolean;
   muted: boolean;
   tauntMuted?: boolean;
   aiTimerEnabled?: boolean;
@@ -234,6 +233,7 @@ export function GameScreen({
   unlockedSkinIds,
   equippedSkinId,
   is3DView,
+  topBannerVisible = false,
   muted,
   tauntMuted = false,
   aiTimerEnabled = false,
@@ -791,27 +791,13 @@ export function GameScreen({
         const randomCard = validCards.length
           ? validCards[Math.floor(Math.random() * validCards.length)]
           : null;
-        const best = Math.random() < lvChance
-          ? randomCard
-            ? { card: randomCard, color: randomCard.color ?? st.currentColor }
-            : null
+        const best = Math.random() < lvChance && randomCard
+          ? { card: randomCard }
           : getHareegBestMove(st);
         if (best) {
-          isCapture = best.card.value === 'draw2' || best.card.value === 'wildDraw4';
-          next = applyHareegMove(st, best.card.id, best.color);
-        } else {
-          const drawn = drawHareegCard(st);
-          const drawnBest =
-            drawn.turn === st.turn && drawn.drawnCardId !== null
-              ? getHareegBestMove(drawn)
-              : null;
-          if (drawnBest) {
-            isCapture =
-              drawnBest.card.value === 'draw2' || drawnBest.card.value === 'wildDraw4';
-          }
-          next = drawnBest
-            ? applyHareegMove(drawn, drawnBest.card.id, drawnBest.color)
-            : drawn;
+          const hareegNext = applyHareegMove(st, best.card.id);
+          next = hareegNext;
+          isCapture = Boolean(hareegNext?.lastCapturedCount);
         }
       }
 
@@ -1117,7 +1103,7 @@ export function GameScreen({
     }
     if (gameId === 'hareeg') {
       const s = state as HareegState;
-      return `${s.hands.p1.length} - ${s.hands.p2.length}`;
+      return `${getHareegScore(s, 1)} - ${getHareegScore(s, 2)}`;
     }
     return null;
   }, [gameId, state]);
@@ -1165,17 +1151,104 @@ export function GameScreen({
     }
   };
 
-  const handleHareegDraw = () => {
-    if (boardDisabled) return;
-    commitState(drawHareegCard(state as HareegState));
-  };
-
   const timerUrgent = timeLeft <= 10;
   const timerWarn = timeLeft > 10 && timeLeft <= 20;
+  const winnerPlayerName =
+    isOnline && onlineRoom
+      ? myPlayer === 1
+        ? onlineRoom.hostName
+        : onlineRoom.guestName ?? meta.player2Label
+      : mode === 'local' && snap.winner === 2
+        ? playerNames[1]?.trim() || meta.player2Label
+        : playerNames[0]?.trim() || meta.player1Label;
+
+  const shareVictoryCard = async () => {
+    const canvas = document.createElement('canvas');
+    canvas.width = 1080;
+    canvas.height = 1350;
+    const context = canvas.getContext('2d');
+    if (!context) {
+      showToast('تعذر إنشاء بطاقة الفوز على هذا الجهاز.');
+      return;
+    }
+
+    const background = context.createLinearGradient(0, 0, canvas.width, canvas.height);
+    background.addColorStop(0, '#0B2B20');
+    background.addColorStop(0.55, '#15563B');
+    background.addColorStop(1, '#071F16');
+    context.fillStyle = background;
+    context.fillRect(0, 0, canvas.width, canvas.height);
+    context.strokeStyle = '#D4AF37';
+    context.lineWidth = 8;
+    context.strokeRect(38, 38, canvas.width - 76, canvas.height - 76);
+    context.strokeStyle = 'rgba(255, 232, 156, 0.35)';
+    context.lineWidth = 2;
+    context.strokeRect(58, 58, canvas.width - 116, canvas.height - 116);
+    context.textAlign = 'center';
+    context.direction = 'rtl';
+    context.fillStyle = '#FFE89C';
+    context.font = 'bold 46px Cairo, sans-serif';
+    context.fillText('مجلس الألعاب', canvas.width / 2, 200);
+    context.fillStyle = '#F5EFE0';
+    context.font = 'bold 100px Cairo, sans-serif';
+    context.fillText('انتصار جديد!', canvas.width / 2, 500, 930);
+    context.fillStyle = '#FFE89C';
+    context.font = 'bold 66px Cairo, sans-serif';
+    context.fillText(winnerPlayerName || 'لاعب', canvas.width / 2, 670, 900);
+    context.fillStyle = '#F5EFE0';
+    context.font = 'bold 48px Cairo, sans-serif';
+    context.fillText(GAMES_MAP[gameId].name, canvas.width / 2, 820, 900);
+    context.fillStyle = '#D1FAE5';
+    context.font = 'bold 42px Cairo, sans-serif';
+    context.fillText(`النتيجة: ${scoreText ?? 'فوز'}`, canvas.width / 2, 920, 920);
+    context.fillStyle = '#D9E7DF';
+    context.font = '32px Cairo, sans-serif';
+    context.fillText(window.location.href, canvas.width / 2, 1130, 900);
+    context.fillStyle = '#D4AF37';
+    context.font = 'bold 34px Cairo, sans-serif';
+    context.fillText('تحدّاني في مجلس الألعاب', canvas.width / 2, 1210, 900);
+
+    try {
+      const blob = await new Promise<Blob>((resolve, reject) => {
+        canvas.toBlob((result) => {
+          if (result) resolve(result);
+          else reject(new Error('The victory image could not be encoded.'));
+        }, 'image/png');
+      });
+      const file = new File([blob], 'majlis-victory.png', { type: 'image/png' });
+      if (navigator.canShare?.({ files: [file] }) && navigator.share) {
+        await navigator.share({
+          files: [file],
+          title: 'انتصاري في مجلس الألعاب',
+          text: `فزت في ${GAMES_MAP[gameId].name}! ${window.location.href}`,
+        });
+        return;
+      }
+
+      const imageUrl = URL.createObjectURL(blob);
+      const download = document.createElement('a');
+      download.href = imageUrl;
+      download.download = file.name;
+      download.click();
+      window.setTimeout(() => URL.revokeObjectURL(imageUrl), 60_000);
+      window.open(
+        `https://wa.me/?text=${encodeURIComponent(`فزت في ${GAMES_MAP[gameId].name}! شاركني اللعب: ${window.location.href}`)}`,
+        '_blank',
+        'noopener,noreferrer',
+      );
+      showToast('حُفظت بطاقة الفوز؛ أرفقها بحالة واتساب لمشاركتها.');
+    } catch (error) {
+      if (error instanceof DOMException && error.name === 'AbortError') return;
+      console.error('Unable to share victory card', error);
+      showToast('تعذرت مشاركة بطاقة الفوز. حاول مرة أخرى.');
+    }
+  };
 
   return (
     <div
-      className="fixed inset-0 z-50 flex h-[100dvh] max-h-[100dvh] flex-col overflow-hidden select-none"
+      className={`fixed inset-0 z-50 flex h-[100dvh] max-h-[100dvh] flex-col overflow-hidden select-none ${
+        topBannerVisible ? 'pt-[56px]' : ''
+      }`}
       style={{
         background:
           'radial-gradient(ellipse 88% 58% at 50% 48%, #074C3E 0%, #032B24 44%, #021716 78%, #010D0E 100%)',
@@ -1648,13 +1721,12 @@ export function GameScreen({
             <HareegBoard
               state={state as HareegState}
               disabled={boardDisabled}
+              handPlayer={isOnline ? myPlayer : mode === 'ai' ? 1 : snap.turn === 2 ? 2 : 1}
               skin={activeSkin}
-              onPlay={(card: HareegCard, color?: HareegColor) => {
-                const next = applyHareegMove(state as HareegState, card.id, color);
-                commitState(next, card.value === 'draw2' || card.value === 'wildDraw4' ? 'capture' : 'move');
+              onPlay={(card: HareegCard) => {
+                const next = applyHareegMove(state as HareegState, card.id);
+                commitState(next, next?.lastCapturedCount ? 'capture' : 'move');
               }}
-              onDraw={handleHareegDraw}
-              onPass={() => commitState(passHareegTurn(state as HareegState))}
               hintCardId={hint as number | null}
             />
           )}
@@ -2201,37 +2273,17 @@ export function GameScreen({
               )}
               {((mode === 'local' && snap.winner !== 'draw') ||
                 (mode !== 'local' && snap.winner === myPlayer)) && (
-                <a
-                  href={`https://wa.me/?text=${encodeURIComponent(
-                    (() => {
-                      const msgs: Record<GameId, string> = {
-                        seega: 'غلبت في لعبة السيجة السودانية! لو راجل تعال نافسني 🔥',
-                        safarjat: 'صفّيتها وغلبت في لعبة صفرجت السودانية! لو راجل تعال نافسني 🔥',
-                        kalb_tafar: 'طَفَرت وغلبت في لعبة كلب طفر! لو راجل تعال نافسني 🔥',
-                        chess: 'كش مات! غلبت في الشطرنج! لو راجل تعال نافسني 🔥',
-                        dama: 'غلبت في لعبة الضامة! لو راجل تعال نافسني 🔥',
-                        ludo: 'سبقت وغلبت في الليدو! لو راجل تعال نافسني 🔥',
-                        connect4: 'صفيت أربعة وغلبت! لو راجل تعال نافسني 🔥',
-                        backgammon: 'غلبت في لعبة الطاولة! لو راجل تعال نافسني 🔥',
-                        hareeg: 'خلصت أوراقي وغلبت في الحريق السوداني! لو راجل تعال نافسني 🔥',
-                      };
-                      const base = msgs[gameId];
-                      const challenge = usesLevelSystem
-                        ? `${base} (المستوى ${currentLevelInfo.level}: ${currentLevelInfo.title})`
-                        : base;
-                      return isOnline && onlineRoom
-                        ? `${challenge}\nتحداك في ${GAMES_MAP[gameId].name}! رمز الغرفة: ${onlineRoom.code}`
-                        : challenge;
-                    })(),
-                  )}`}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  onClick={() => sfx.tap()}
+                <button
+                  type="button"
+                  onClick={() => {
+                    sfx.tap();
+                    void shareVictoryCard();
+                  }}
                   className="flex w-full items-center justify-center gap-2 rounded-xl bg-[#1F8A4C] py-3 text-sm font-extrabold text-white border border-[#6EE7B7]/45 shadow-md hover:bg-[#25A25A] active:scale-[0.98] transition-all"
                 >
                   <Share2 className="h-4 w-4 shrink-0" />
-                  <span>شارك انتصارك عبر واتساب</span>
-                </a>
+                  <span>شارك انتصارك</span>
+                </button>
               )}
               {usesLevelSystem && snap.winner === 1 && selectedLevel < 12 && (
                 <button

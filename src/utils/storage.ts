@@ -31,6 +31,9 @@ const KEYS = {
   levelCompleted: 'majlis_level_completed_v1',
   dailyReward: 'majlis_last_daily_reward_v1',
   roundsCompleted: 'majlis_rounds_completed_v1',
+  lastInterstitialAt: 'majlis_last_interstitial_at_v1',
+  inviteCode: 'majlis_invite_code_v1',
+  redeemedInvite: 'majlis_redeemed_invite_v1',
   matchStake: 'majlis_match_stake_v1',
   unlockedSkins: 'majlis_unlocked_skins_v1',
   equippedSkins: 'majlis_equipped_skins_v1',
@@ -300,6 +303,63 @@ export function incrementRoundsCompleted(): number {
     // ignore
   }
   return next;
+}
+
+export function loadLastInterstitialAt(): number {
+  try {
+    const value = Number(localStorage.getItem(KEYS.lastInterstitialAt));
+    return Number.isFinite(value) && value > 0 ? value : 0;
+  } catch {
+    return 0;
+  }
+}
+
+export function saveLastInterstitialAt(value: number): void {
+  if (!Number.isFinite(value) || value <= 0) return;
+  try {
+    localStorage.setItem(KEYS.lastInterstitialAt, String(Math.floor(value)));
+  } catch {
+    // ignore storage errors
+  }
+}
+
+const INVITE_ALPHABET = '23456789ABCDEFGHJKLMNPQRSTUVWXYZ';
+
+function createInviteCode(): string {
+  const values = new Uint8Array(8);
+  if (typeof crypto !== 'undefined' && crypto.getRandomValues) {
+    crypto.getRandomValues(values);
+  } else {
+    for (let i = 0; i < values.length; i++) values[i] = Math.floor(Math.random() * 256);
+  }
+  return Array.from(values, (value) => INVITE_ALPHABET[value % INVITE_ALPHABET.length]).join('');
+}
+
+export function getOrCreateInviteCode(): string {
+  try {
+    const existing = localStorage.getItem(KEYS.inviteCode);
+    if (existing && /^[23456789A-HJ-NP-Z]{8}$/.test(existing)) return existing;
+    const code = createInviteCode();
+    localStorage.setItem(KEYS.inviteCode, code);
+    return code;
+  } catch {
+    return createInviteCode();
+  }
+}
+
+export type InviteRedemptionResult = 'success' | 'invalid' | 'self' | 'already-redeemed';
+
+export function redeemInviteCode(input: string): InviteRedemptionResult {
+  const code = input.trim().toUpperCase();
+  if (!/^[23456789A-HJ-NP-Z]{8}$/.test(code)) return 'invalid';
+  try {
+    if (code === localStorage.getItem(KEYS.inviteCode)) return 'self';
+    if (localStorage.getItem(KEYS.redeemedInvite)) return 'already-redeemed';
+    localStorage.setItem(KEYS.redeemedInvite, code);
+    return 'success';
+  } catch {
+    return 'invalid';
+  }
 }
 
 export function loadPlayerName(): string {
