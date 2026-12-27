@@ -6,7 +6,7 @@ import type {
   PlayerNum,
 } from '../types/games';
 
-const ONLINE_SERVER_URL = 'https://onrender.com';
+const ONLINE_SERVER_URL = 'https://majlis-games-8j5c.onrender.com';
 
 export type ConnectionState = 'connecting' | 'connected' | 'disconnected';
 
