@@ -6,6 +6,8 @@ import type {
   PlayerNum,
 } from '../types/games';
 
+const ONLINE_SERVER_URL = 'https://onrender.com';
+
 export type ConnectionState = 'connecting' | 'connected' | 'disconnected';
 
 export interface OnlineTauntEvent {
@@ -58,8 +60,8 @@ export function useOnlineSocket(enabled: boolean) {
     const connect = () => {
       if (cancelled) return;
       setConnState('connecting');
-      const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
-      const url = `${protocol}//${window.location.host}/ws`;
+      const url = new URL('/ws', ONLINE_SERVER_URL);
+      url.protocol = url.protocol === 'https:' ? 'wss:' : 'ws:';
       const ws = new WebSocket(url);
       wsRef.current = ws;
 

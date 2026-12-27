@@ -1,4 +1,5 @@
-import { Coins, WifiOff } from 'lucide-react';
+import { useState } from 'react';
+import { Coins, Share2, WifiOff } from 'lucide-react';
 import { GAMES_LIST, type GameId } from '../types/games';
 import { sfx } from '../utils/sound';
 import { BrandLogo, GameEmblem } from './icons/GameEmblems';
@@ -16,8 +17,41 @@ export function HomeView({
   onOpenShop,
   onSelectGame,
 }: HomeViewProps) {
+  const [shareMessage, setShareMessage] = useState('');
   const sudaneseGames = GAMES_LIST.filter((g) => SUDANESE_IDS.has(g.id));
   const classicGames = GAMES_LIST.filter((g) => !SUDANESE_IDS.has(g.id));
+
+  const shareApp = async () => {
+    const shareData = {
+      title: 'مجلس الألعاب',
+      text: 'ألعاب سودانية وعالمية تجمعنا في مجلس واحد!',
+      url: window.location.href,
+    };
+
+    if (navigator.share) {
+      try {
+        await navigator.share(shareData);
+      } catch (error) {
+        if (error instanceof DOMException && error.name === 'AbortError') return;
+        console.error('Unable to share the app', error);
+        setShareMessage('تعذرت مشاركة التطبيق. حاول مرة أخرى.');
+      }
+      return;
+    }
+
+    if (!navigator.clipboard) {
+      setShareMessage('المشاركة غير متاحة على هذا الجهاز.');
+      return;
+    }
+
+    try {
+      await navigator.clipboard.writeText(shareData.url);
+      setShareMessage('تم نسخ رابط التطبيق لمشاركته.');
+    } catch (error) {
+      console.error('Unable to copy the app link', error);
+      setShareMessage('تعذر نسخ رابط التطبيق. حاول مرة أخرى.');
+    }
+  };
 
   return (
     <div className="min-h-full heritage-surface-pattern pb-24">
@@ -32,6 +66,17 @@ export function HomeView({
           </div>
 
           <div className="flex items-center gap-3 shrink-0">
+            <button
+              type="button"
+              onClick={() => {
+                sfx.tap();
+                void shareApp();
+              }}
+              className="inline-flex items-center gap-1.5 rounded-xl border border-[#D4AF37]/35 bg-[#0D3627] px-2.5 py-1.5 text-xs font-extrabold text-[#F5DC84] transition-colors hover:border-[#F5DC84]"
+            >
+              <Share2 className="h-4 w-4" aria-hidden="true" />
+              <span>شارك التطبيق</span>
+            </button>
             <button
               type="button"
               onClick={() => {
@@ -51,6 +96,11 @@ export function HomeView({
             </div>
           </div>
         </header>
+        {shareMessage && (
+          <p role="status" className="mb-3 text-center text-xs font-semibold text-[#F5DC84]">
+            {shareMessage}
+          </p>
+        )}
 
         <section
           aria-label="مرحباً بك في مجلس الألعاب"
@@ -148,6 +198,11 @@ export function HomeView({
             ))}
           </div>
         </section>
+        <footer className="pt-6 text-center">
+          <a href="/privacy.html" className="text-xs font-semibold text-[#B8C8BE] underline decoration-[#D4AF37]/40 underline-offset-4 hover:text-[#F5DC84]">
+            سياسة الخصوصية
+          </a>
+        </footer>
       </div>
     </div>
   );

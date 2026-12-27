@@ -76,6 +76,11 @@ export function OnlineView({
         </header>
 
         <div className="space-y-5 p-5">
+          {connState === 'connecting' && (
+            <p role="status" className="rounded-xl border border-[#D4AF37]/25 bg-[#071F16]/70 px-3 py-2 text-center text-sm font-semibold leading-relaxed text-[#F5DC84]">
+              جاري الاتصال بخادم اللعب... قد يستغرق الاتصال الأول 50 ثانية
+            </p>
+          )}
           {activeRoom ? (
             <div className="rounded-2xl border border-[#D4AF37]/35 bg-[#071F16]/75 p-5 text-center">
               <div className="mx-auto mb-3 flex h-14 w-14 items-center justify-center rounded-2xl bg-[#D4AF37]/15 text-[#F5DC84]">
