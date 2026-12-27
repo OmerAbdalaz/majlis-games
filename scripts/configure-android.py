@@ -1,3 +1,4 @@
+import os
 import re
 import shutil
 import subprocess
@@ -194,6 +195,14 @@ def configure_manifest() -> None:
     if app_name is None:
         app_name = ET.SubElement(resources, "string", {"name": "app_name"})
     app_name.text = "مجلس الألعاب: ألعاب سودانية وعالمية"
+    for name, environment_key in (
+        ("wortise_banner_unit_id", "WORTISE_BANNER_UNIT_ID"),
+        ("wortise_interstitial_unit_id", "WORTISE_INTERSTITIAL_UNIT_ID"),
+    ):
+        entry = resources.find(f"string[@name='{name}']")
+        if entry is None:
+            entry = ET.SubElement(resources, "string", {"name": name, "translatable": "false"})
+        entry.text = os.environ.get(environment_key, "").strip()
     strings_tree.write(strings_path, encoding="utf-8", xml_declaration=True)
 
 

@@ -1,28 +1,27 @@
 import type { PlayerNum } from '../types/games';
 
-export type HareegColor = 'red' | 'green' | 'blue' | 'yellow';
-export type HareegValue = number | 'skip' | 'reverse' | 'draw2' | 'wild' | 'wildDraw4';
+export type HareegSuit = 'clubs' | 'diamonds' | 'hearts' | 'spades';
 
 export interface HareegCard {
   id: number;
-  color: HareegColor | null;
-  value: HareegValue;
+  suit: HareegSuit;
+  rank: number;
 }
 
 export interface HareegState {
   hands: Record<'p1' | 'p2', HareegCard[]>;
   drawPile: HareegCard[];
-  discardPile: HareegCard[];
-  currentColor: HareegColor;
+  table: HareegCard[];
+  captured: Record<'p1' | 'p2', HareegCard[]>;
+  basras: Record<'p1' | 'p2', number>;
   turn: PlayerNum;
-  direction: 1 | -1;
-  pendingDraw: number;
-  drawnCardId: number | null;
-  winner: PlayerNum | null;
+  lastCapturer: PlayerNum | null;
+  winner: PlayerNum | 'draw' | null;
   lastMove: HareegCard | null;
+  lastCapturedCount: number;
 }
 
-export const HAREEG_COLORS: HareegColor[] = ['red', 'green', 'blue', 'yellow'];
+export const HAREEG_SUITS: HareegSuit[] = ['clubs', 'diamonds', 'hearts', 'spades'];
 
 function shuffle<T>(items: T[]): T[] {
   const result = [...items];
@@ -34,43 +33,39 @@ function shuffle<T>(items: T[]): T[] {
 }
 
 function createDeck(): HareegCard[] {
-  const cards: HareegCard[] = [];
   let id = 0;
-  for (const color of HAREEG_COLORS) {
-    cards.push({ id: id++, color, value: 0 });
-    for (let copy = 0; copy < 2; copy++) {
-      for (let number = 1; number <= 9; number++) {
-        cards.push({ id: id++, color, value: number });
-      }
-      for (const value of ['skip', 'reverse', 'draw2'] as const) {
-        cards.push({ id: id++, color, value });
-      }
-    }
-  }
-  for (let i = 0; i < 4; i++) {
-    cards.push({ id: id++, color: null, value: 'wild' });
-    cards.push({ id: id++, color: null, value: 'wildDraw4' });
-  }
-  return shuffle(cards);
+  return shuffle(
+    HAREEG_SUITS.flatMap((suit) =>
+      Array.from({ length: 13 }, (_, index) => ({ id: id++, suit, rank: index + 1 })),
+    ),
+  );
+}
+
+function dealFour(hands: HareegState['hands'], pile: HareegCard[]) {
+  return {
+    hands: {
+      p1: [...hands.p1, ...pile.slice(0, 4)],
+      p2: [...hands.p2, ...pile.slice(4, 8)],
+    },
+    remaining: pile.slice(8),
+  };
 }
 
 export function createHareegState(): HareegState {
   const deck = createDeck();
-  const p1 = deck.splice(0, 7);
-  const p2 = deck.splice(0, 7);
-  const startIndex = deck.findIndex((card) => typeof card.value === 'number');
-  const [firstCard] = deck.splice(startIndex, 1);
+  const dealt = dealFour({ p1: [], p2: [] }, deck);
+  const table = dealt.remaining.slice(0, 4);
   return {
-    hands: { p1, p2 },
-    drawPile: deck,
-    discardPile: [firstCard],
-    currentColor: firstCard.color!,
+    hands: dealt.hands,
+    drawPile: dealt.remaining.slice(4),
+    table,
+    captured: { p1: [], p2: [] },
+    basras: { p1: 0, p2: 0 },
     turn: 1,
-    direction: 1,
-    pendingDraw: 0,
-    drawnCardId: null,
+    lastCapturer: null,
     winner: null,
     lastMove: null,
+    lastCapturedCount: 0,
   };
 }
 
@@ -78,175 +73,138 @@ function handFor(state: HareegState, player: PlayerNum): HareegCard[] {
   return player === 1 ? state.hands.p1 : state.hands.p2;
 }
 
-function canPlayCard(state: HareegState, card: HareegCard): boolean {
-  if (state.pendingDraw > 0) {
-    return card.value === 'draw2' || card.value === 'wildDraw4';
-  }
-  if (
-    card.value === 'wildDraw4' &&
-    handFor(state, state.turn).some((held) => held.color === state.currentColor)
-  ) {
-    return false;
-  }
-  const top = state.discardPile[state.discardPile.length - 1];
-  return (
-    card.value === 'wild' ||
-    card.value === 'wildDraw4' ||
-    card.color === state.currentColor ||
-    card.value === top.value
-  );
-}
-
 export function getValidHareegCards(state: HareegState): HareegCard[] {
-  if (state.winner) return [];
-  return handFor(state, state.turn).filter(
-    (card) =>
-      (state.drawnCardId === null || card.id === state.drawnCardId) &&
-      canPlayCard(state, card),
-  );
+  return state.winner ? [] : handFor(state, state.turn);
 }
 
-function drawFromPile(
-  drawPile: HareegCard[],
-  discardPile: HareegCard[],
-  count: number,
-): { cards: HareegCard[]; drawPile: HareegCard[]; discardPile: HareegCard[] } {
-  let deck = [...drawPile];
-  let discard = [...discardPile];
-  const cards: HareegCard[] = [];
-  for (let i = 0; i < count; i++) {
-    if (deck.length === 0 && discard.length > 1) {
-      const top = discard.pop()!;
-      deck = shuffle(discard);
-      discard = [top];
+function findSumCapture(table: HareegCard[], target: number): number[] {
+  const bestBySum = new Map<number, number[]>([[0, []]]);
+  table.forEach((card, index) => {
+    const value = Math.min(card.rank, 10);
+    for (const [sum, indexes] of Array.from(bestBySum.entries()).reverse()) {
+      const next = sum + value;
+      if (next > target) continue;
+      const candidate = [...indexes, index];
+      const previous = bestBySum.get(next);
+      if (!previous || candidate.length > previous.length) bestBySum.set(next, candidate);
     }
-    const card = deck.pop();
-    if (!card) break;
-    cards.push(card);
-  }
-  return { cards, drawPile: deck, discardPile: discard };
+  });
+  return bestBySum.get(target) ?? [];
 }
 
-export function drawHareegCard(state: HareegState): HareegState {
-  if (state.winner || state.drawnCardId !== null) return state;
-  const drawCount = state.pendingDraw || 1;
-  const drawn = drawFromPile(state.drawPile, state.discardPile, drawCount);
-  const hands = { ...state.hands, [state.turn === 1 ? 'p1' : 'p2']: [
-    ...handFor(state, state.turn),
-    ...drawn.cards,
-  ] };
+function captureIndexes(table: HareegCard[], card: HareegCard): number[] {
+  if (card.rank === 11) return table.map((_, index) => index);
+  const equalRanks = table
+    .map((item, index) => ({ item, index }))
+    .filter(({ item }) => item.rank === card.rank)
+    .map(({ index }) => index);
+  if (equalRanks.length) return equalRanks;
+  if (card.rank > 10) return [];
+  return findSumCapture(table, card.rank);
+}
 
-  if (state.pendingDraw > 0 || drawn.cards.length === 0) {
-    return {
-      ...state,
-      hands,
-      drawPile: drawn.drawPile,
-      discardPile: drawn.discardPile,
-      turn: state.turn === 1 ? 2 : 1,
-      pendingDraw: 0,
-      drawnCardId: null,
-    };
-  }
+function cardPoints(card: HareegCard): number {
+  if (card.rank === 1 || card.rank === 11) return 1;
+  if (card.suit === 'diamonds' && (card.rank === 7 || card.rank === 10)) return 10;
+  if (card.suit === 'clubs' && card.rank === 2) return 2;
+  return 0;
+}
 
-  const card = drawn.cards[0];
-  const nextState: HareegState = {
-    ...state,
-    hands,
-    drawPile: drawn.drawPile,
-    discardPile: drawn.discardPile,
-    drawnCardId: canPlayCard(
-      { ...state, hands, drawPile: drawn.drawPile, discardPile: drawn.discardPile },
-      card,
-    )
-      ? card.id
-      : null,
+function score(state: HareegState, player: PlayerNum): number {
+  const key = player === 1 ? 'p1' : 'p2';
+  const otherKey = player === 1 ? 'p2' : 'p1';
+  const cardPointsTotal =
+    state.captured[key].reduce((total, card) => total + cardPoints(card), 0) +
+    state.basras[key] * 10;
+  const majorityBonus =
+    state.captured[key].length > state.captured[otherKey].length ? 30 : 0;
+  return cardPointsTotal + majorityBonus;
+}
+
+export function getHareegScore(state: HareegState, player: PlayerNum): number {
+  const key = player === 1 ? 'p1' : 'p2';
+  const otherKey = player === 1 ? 'p2' : 'p1';
+  const points =
+    state.captured[key].reduce((total, card) => total + cardPoints(card), 0) +
+    state.basras[key] * 10;
+  const majorityBonus =
+    state.winner && state.captured[key].length > state.captured[otherKey].length ? 30 : 0;
+  return points + majorityBonus;
+}
+
+function finishGame(state: HareegState): HareegState {
+  const table = [...state.table];
+  const captured = {
+    p1: [...state.captured.p1],
+    p2: [...state.captured.p2],
   };
-  return nextState.drawnCardId === null
-    ? { ...nextState, turn: state.turn === 1 ? 2 : 1 }
-    : nextState;
-}
-
-export function passHareegTurn(state: HareegState): HareegState {
-  if (state.winner || state.pendingDraw > 0) return state;
+  const finalCollector =
+    state.lastCapturer ?? (state.turn === 1 ? 2 : 1);
+  captured[finalCollector === 1 ? 'p1' : 'p2'].push(...table);
+  const finalState = { ...state, table: [], captured };
+  const p1Score = score(finalState, 1);
+  const p2Score = score(finalState, 2);
   return {
-    ...state,
-    turn: state.turn === 1 ? 2 : 1,
-    drawnCardId: null,
+    ...finalState,
+    winner: p1Score === p2Score ? 'draw' : p1Score > p2Score ? 1 : 2,
   };
 }
 
-export function applyHareegMove(
-  state: HareegState,
-  cardId: number,
-  chosenColor?: HareegColor,
-): HareegState | null {
-  const card = getValidHareegCards(state).find((candidate) => candidate.id === cardId);
+export function applyHareegMove(state: HareegState, cardId: number): HareegState | null {
+  if (state.winner) return null;
+  const card = handFor(state, state.turn).find((candidate) => candidate.id === cardId);
   if (!card) return null;
-  if ((card.value === 'wild' || card.value === 'wildDraw4') && !chosenColor) return null;
 
   const playerKey = state.turn === 1 ? 'p1' : 'p2';
   const hands = {
     ...state.hands,
     [playerKey]: state.hands[playerKey].filter((held) => held.id !== card.id),
   };
-  const discardPile = [...state.discardPile, card];
-  const winner = hands[playerKey].length === 0 ? state.turn : null;
-  const opponent: PlayerNum = state.turn === 1 ? 2 : 1;
-
-  if (winner) {
-    return {
-      ...state,
-      hands,
-      discardPile,
-      currentColor: chosenColor ?? card.color ?? state.currentColor,
-      pendingDraw: 0,
-      drawnCardId: null,
-      winner,
-      lastMove: card,
-    };
+  const indexes = captureIndexes(state.table, card);
+  const capturedCards = indexes.map((index) => state.table[index]);
+  const table = state.table.filter((_, index) => !indexes.includes(index));
+  const captured = {
+    ...state.captured,
+    [playerKey]: [...state.captured[playerKey], ...capturedCards, ...(capturedCards.length ? [card] : [])],
+  };
+  const basras = { ...state.basras };
+  if (capturedCards.length > 0 && table.length === 0 && card.rank !== 11) {
+    basras[playerKey]++;
   }
-
-  let direction = state.direction;
-  let pendingDraw = 0;
-  let turn = opponent;
-  if (card.value === 'draw2' || card.value === 'wildDraw4') {
-    pendingDraw = state.pendingDraw + (card.value === 'draw2' ? 2 : 4);
-  } else if (card.value === 'skip') {
-    turn = state.turn;
-  } else if (card.value === 'reverse') {
-    direction = direction === 1 ? -1 : 1;
-    turn = state.turn;
-  }
-
-  return {
+  const next: HareegState = {
     ...state,
     hands,
-    discardPile,
-    currentColor: chosenColor ?? card.color ?? state.currentColor,
-    turn,
-    direction,
-    pendingDraw,
-    drawnCardId: null,
-    winner: null,
+    table: capturedCards.length ? table : [...state.table, card],
+    captured,
+    basras,
+    turn: state.turn === 1 ? 2 : 1,
+    lastCapturer: capturedCards.length ? state.turn : state.lastCapturer,
     lastMove: card,
+    lastCapturedCount: capturedCards.length,
   };
+
+  if (next.hands.p1.length === 0 && next.hands.p2.length === 0) {
+    if (next.drawPile.length > 0) {
+      const dealt = dealFour({ p1: [], p2: [] }, next.drawPile);
+      next.hands = dealt.hands;
+      next.drawPile = dealt.remaining;
+    } else {
+      return finishGame(next);
+    }
+  }
+  return next;
 }
 
-export function getHareegBestMove(state: HareegState): { card: HareegCard; color: HareegColor } | null {
-  const valid = getValidHareegCards(state);
-  if (valid.length === 0) return null;
-  const hand = handFor(state, state.turn);
-  const colorCounts = new Map<HareegColor, number>();
-  for (const card of hand) {
-    if (card.color) colorCounts.set(card.color, (colorCounts.get(card.color) ?? 0) + 1);
-  }
-  const preferredColor = HAREEG_COLORS.reduce((best, color) =>
-    (colorCounts.get(color) ?? 0) > (colorCounts.get(best) ?? 0) ? color : best,
-  HAREEG_COLORS[0]);
-  const card =
-    valid.find((candidate) => candidate.value === 'wildDraw4') ??
-    valid.find((candidate) => candidate.value === 'draw2') ??
-    valid.find((candidate) => candidate.value === 'skip' || candidate.value === 'reverse') ??
-    valid[0];
-  return { card, color: card.color ?? preferredColor };
+export function getHareegBestMove(state: HareegState): { card: HareegCard } | null {
+  const cards = getValidHareegCards(state);
+  if (!cards.length) return null;
+  return {
+    card: cards.reduce((best, card) => {
+      const bestCaptures = captureIndexes(state.table, best).length;
+      const captures = captureIndexes(state.table, card).length;
+      return captures > bestCaptures || (captures === bestCaptures && card.rank === 11)
+        ? card
+        : best;
+    }),
+  };
 }

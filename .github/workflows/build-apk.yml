@@ -53,6 +53,9 @@ jobs:
           npx cap sync android
 
       - name: Configure Android identity, Wortise and launcher icons
+        env:
+          WORTISE_BANNER_UNIT_ID: ${{ secrets.WORTISE_BANNER_UNIT_ID }}
+          WORTISE_INTERSTITIAL_UNIT_ID: ${{ secrets.WORTISE_INTERSTITIAL_UNIT_ID }}
         run: |
           sudo apt-get update
           sudo apt-get install -y imagemagick

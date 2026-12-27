@@ -74,7 +74,8 @@ export function KalbTafarBoard({
             isTilted ? 'piece-plane-3d' : ''
           }`}
           style={{
-            background: `linear-gradient(155deg, ${theme.boardFrame} 0%, #091d14 100%)`,
+            background: `radial-gradient(ellipse at 30% 20%, ${theme.squareLight} 0%, ${theme.boardFrame} 62%, #091d14 100%)`,
+            boxShadow: 'inset 0 8px 18px rgba(37,20,7,0.64), inset 0 0 0 2px rgba(232,190,84,0.42)',
           }}
         >
           {Array.from({ length: 5 }, (_, r) =>
@@ -95,12 +96,12 @@ export function KalbTafarBoard({
               const isLight = (r + c) % 2 === 0;
               const tileBg =
                 isHintFrom || isHintTo
-                  ? 'radial-gradient(circle, rgba(110, 231, 183, 0.65) 0%, rgba(16, 185, 129, 0.48) 100%)'
+                  ? 'radial-gradient(circle at 34% 28%, #B8F4D6 0%, #2C9B6E 58%, #145038 100%)'
                   : isSelected
-                    ? 'radial-gradient(circle, rgba(212, 175, 55, 0.48) 0%, rgba(128, 94, 18, 0.36) 100%)'
+                    ? 'radial-gradient(circle at 34% 28%, #FFF0B3 0%, #B98521 58%, #684713 100%)'
                     : isLight
-                      ? `linear-gradient(145deg, color-mix(in srgb, ${theme.squareLight} 88%, #fff 12%) 0%, ${theme.squareLight} 62%, color-mix(in srgb, ${theme.squareLight} 78%, #000 22%) 100%)`
-                      : `linear-gradient(145deg, color-mix(in srgb, ${theme.squareDark} 86%, #fff 14%) 0%, ${theme.squareDark} 58%, color-mix(in srgb, ${theme.squareDark} 70%, #000 30%) 100%)`;
+                      ? `radial-gradient(circle at 35% 28%, color-mix(in srgb, ${theme.squareLight} 88%, #fff 12%) 0%, ${theme.squareLight} 52%, color-mix(in srgb, ${theme.squareLight} 55%, #3b2414 45%) 100%)`
+                      : `radial-gradient(circle at 35% 28%, color-mix(in srgb, ${theme.squareDark} 84%, #fff 16%) 0%, ${theme.squareDark} 52%, color-mix(in srgb, ${theme.squareDark} 54%, #050907 46%) 100%)`;
 
               return (
                 <button
@@ -108,7 +109,7 @@ export function KalbTafarBoard({
                   type="button"
                   disabled={disabled || Boolean(state.winner)}
                   onClick={() => handleClick(r, c)}
-                  className={`relative flex items-center justify-center rounded-xl transition-all duration-150 focus-visible:outline-none active:scale-[0.97] ${
+                  className={`relative flex items-center justify-center rounded-full transition-transform duration-150 focus-visible:outline-none active:scale-[0.97] ${
                     isTilted ? 'piece-plane-3d' : ''
                   }`}
                   style={{
@@ -120,7 +121,7 @@ export function KalbTafarBoard({
                           ? 'inset 0 0 0 3px #FFE68C, 0 0 12px rgba(246, 211, 101, 0.72)'
                           : isHintTo || isHintFrom
                             ? 'inset 0 0 0 3px #6EE7B7, 0 0 12px rgba(110, 231, 183, 0.7)'
-                            : 'inset 0 2px 5px rgba(0,0,0,0.38), inset 0 -1px 0 rgba(255,244,200,0.18)',
+                            : 'inset 0 5px 9px rgba(42,24,9,0.62), inset 0 1px 0 rgba(255,244,200,0.44), 0 1px 0 rgba(255,235,185,0.2)',
                   }}
                 >
                   {val !== 0 && isTilted && (

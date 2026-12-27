@@ -24,13 +24,20 @@ import {
 import type { LudoPlayerNum } from './games/ludo';
 import { getGameSkinPrice, type GameSkin } from './data/skins';
 import { preloadGameSounds, setSoundMuted, setTauntMuted, sfx } from './utils/sound';
-import { requestWortisePrivacyChoices, showWortiseRewardedAd } from './utils/wortiseAds';
+import {
+  requestWortisePrivacyChoices,
+  setWortiseBannerVisible,
+  showWortiseInterstitialAd,
+  showWortiseRewardedAd,
+} from './utils/wortiseAds';
 import {
   appendMatchRecord,
   canClaimDailyReward,
   clearMatchHistory,
   equipGameSkin,
   incrementRoundsCompleted,
+  getOrCreateInviteCode,
+  loadLastInterstitialAt,
   loadAiDifficulty,
   loadCoins,
   loadCompletedLevels,
@@ -51,6 +58,7 @@ import {
   saveAiDifficulty,
   saveCoins,
   saveHints,
+  saveLastInterstitialAt,
   saveIs3DView,
   saveLastOfflineMode,
   saveMatchStake,
@@ -60,6 +68,7 @@ import {
   saveSelectedLevel,
   saveTauntMuted,
   unlockGameSkin,
+  redeemInviteCode,
 } from './utils/storage';
 
 export default function App() {
@@ -122,6 +131,7 @@ export default function App() {
     return tm;
   });
   const [playerName, setPlayerName] = useState<string>(() => loadPlayerName());
+  const [inviteCode] = useState<string>(() => getOrCreateInviteCode());
   const [history, setHistory] = useState<MatchRecord[]>(() => loadMatchHistory());
   const [unlockedSkins, setUnlockedSkins] = useState<Record<GameId, string[]>>(() =>
     loadUnlockedSkins(),
@@ -384,8 +394,29 @@ export default function App() {
   }, []);
 
   const handleRoundCompleted = useCallback(() => {
-    incrementRoundsCompleted();
+    const completedMatches = incrementRoundsCompleted();
+    if (
+      completedMatches % 3 !== 0 ||
+      Date.now() - loadLastInterstitialAt() < 3 * 60 * 1000
+    ) {
+      return;
+    }
+
+    const interstitial = showWortiseInterstitialAd();
+    if (!interstitial) return;
+    void interstitial.then((shown) => {
+      if (shown) saveLastInterstitialAt(Date.now());
+    });
   }, []);
+
+  const handleRedeemInvite = useCallback(
+    (code: string) => {
+      const result = redeemInviteCode(code);
+      if (result === 'success') handleAwardCoins(500);
+      return result;
+    },
+    [handleAwardCoins],
+  );
 
   const handleConsumeHint = useCallback((): boolean => {
     if (hints <= 0) return false;
@@ -481,6 +512,15 @@ export default function App() {
 
   const isPlayingOnline = inOnlineMatch && socket.activeRoom !== null;
   const isPlayingOffline = activeOfflineGame !== null;
+  const isInMatch = !showSplash && (isPlayingOffline || isPlayingOnline);
+  const [topBannerVisible, setTopBannerVisible] = useState(false);
+
+  useEffect(() => {
+    setTopBannerVisible(setWortiseBannerVisible(isInMatch));
+    return () => {
+      setWortiseBannerVisible(false);
+    };
+  }, [isInMatch]);
 
   return (
     <div className="min-h-full bg-[#071F16] text-[#F5EFE0]">
@@ -491,8 +531,10 @@ export default function App() {
           {activeTab === 'games' && (
             <HomeView
               coins={coins}
+              inviteCode={inviteCode}
               onOpenShop={() => navigateToTab('shop')}
               onSelectGame={(id) => setSetupGameId(id)}
+              onRedeemInvite={handleRedeemInvite}
             />
           )}
 
@@ -633,6 +675,7 @@ export default function App() {
           muted={muted}
           tauntMuted={tauntMuted}
           aiTimerEnabled={aiTimerEnabled}
+          topBannerVisible={topBannerVisible}
           onModeChange={handleModeChange}
           onDifficultyChange={handleDifficultyChange}
           onSelectLevel={handleSelectLevel}
@@ -661,6 +704,7 @@ export default function App() {
           gameId={socket.activeRoom.gameId}
           mode="online"
           aiDifficulty={aiDifficulty}
+          topBannerVisible={topBannerVisible}
           selectedLevel={selectedLevels[socket.activeRoom.gameId] ?? 1}
           completedLevels={completedLevels[socket.activeRoom.gameId] ?? []}
           coins={coins}

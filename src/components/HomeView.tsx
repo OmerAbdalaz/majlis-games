@@ -1,25 +1,48 @@
 import { useState } from 'react';
-import { Coins, Share2, WifiOff } from 'lucide-react';
+import { Coins, Gift, Share2, WifiOff } from 'lucide-react';
 import { GAMES_LIST, type GameId } from '../types/games';
+import type { InviteRedemptionResult } from '../utils/storage';
 import { sfx } from '../utils/sound';
 import { BrandLogo, GameEmblem } from './icons/GameEmblems';
 
 interface HomeViewProps {
   coins: number;
+  inviteCode: string;
   onOpenShop: () => void;
   onSelectGame: (gameId: GameId) => void;
+  onRedeemInvite: (code: string) => InviteRedemptionResult;
 }
 
 const SUDANESE_IDS = new Set<GameId>(['seega', 'safarjat', 'kalb_tafar']);
 
 export function HomeView({
   coins,
+  inviteCode,
   onOpenShop,
   onSelectGame,
+  onRedeemInvite,
 }: HomeViewProps) {
   const [shareMessage, setShareMessage] = useState('');
+  const [friendCode, setFriendCode] = useState('');
   const sudaneseGames = GAMES_LIST.filter((g) => SUDANESE_IDS.has(g.id));
   const classicGames = GAMES_LIST.filter((g) => !SUDANESE_IDS.has(g.id));
+
+  const shareInvite = () => {
+    const text = `انضم إليّ في مجلس الألعاب! استخدم كود الدعوة ${inviteCode} لتحصل على 500 كوينز.\n${window.location.href}`;
+    window.open(`https://wa.me/?text=${encodeURIComponent(text)}`, '_blank', 'noopener,noreferrer');
+  };
+
+  const redeemInvite = () => {
+    const result = onRedeemInvite(friendCode);
+    const messages: Record<InviteRedemptionResult, string> = {
+      success: 'تم قبول الدعوة وإضافة 500 كوينز إلى رصيدك!',
+      invalid: 'تحقق من كود الدعوة وحاول مرة أخرى.',
+      self: 'لا يمكنك استخدام كود دعوتك الخاص.',
+      'already-redeemed': 'سبق أن استخدمت كود دعوة على هذا الجهاز.',
+    };
+    setShareMessage(messages[result]);
+    if (result === 'success') setFriendCode('');
+  };
 
   const shareApp = async () => {
     const shareData = {
@@ -101,6 +124,57 @@ export function HomeView({
             {shareMessage}
           </p>
         )}
+
+        <section
+          aria-label="دعوة الأصدقاء"
+          className="mb-5 grid gap-3 rounded-2xl border border-[#D4AF37]/35 bg-[#0D3627]/90 p-4 sm:grid-cols-2"
+        >
+          <div className="min-w-0">
+            <p className="text-sm font-extrabold text-[#FFE89C]">ادعُ أصدقاءك واكسبوا معاً</p>
+            <p className="mt-1 text-xs font-semibold text-[#C9D6CE]">
+              كودك: <bdi className="font-black tracking-widest text-[#FFF0B3]">{inviteCode}</bdi>
+            </p>
+            <button
+              type="button"
+              onClick={shareInvite}
+              className="mt-2 inline-flex items-center gap-2 rounded-xl bg-[#1F8A4C] px-3 py-2 text-xs font-extrabold text-white hover:bg-[#25A25A]"
+            >
+              <Share2 className="h-4 w-4" aria-hidden="true" />
+              ادعُ صديقاً عبر واتساب
+            </button>
+          </div>
+          <form
+            className="flex flex-col justify-center gap-2"
+            onSubmit={(event) => {
+              event.preventDefault();
+              redeemInvite();
+            }}
+          >
+            <label htmlFor="friend-invite-code" className="text-xs font-bold text-[#E8D9AC]">
+              أدخل كود صديق لتحصل على 500 كوينز
+            </label>
+            <div className="flex gap-2">
+              <input
+                id="friend-invite-code"
+                value={friendCode}
+                onChange={(event) => setFriendCode(event.target.value.toUpperCase())}
+                maxLength={8}
+                autoComplete="off"
+                dir="ltr"
+                className="min-w-0 flex-1 rounded-xl border border-[#D4AF37]/40 bg-[#071F16] px-3 py-2 text-center font-bold tracking-widest text-[#FFF0B3] outline-none focus:border-[#FFE89C]"
+                placeholder="كود الدعوة"
+              />
+              <button
+                type="submit"
+                disabled={!friendCode.trim()}
+                className="inline-flex shrink-0 items-center gap-1 rounded-xl bg-[#D4AF37] px-3 py-2 text-xs font-extrabold text-[#0A2E20] disabled:opacity-50"
+              >
+                <Gift className="h-4 w-4" aria-hidden="true" />
+                استبدال
+              </button>
+            </div>
+          </form>
+        </section>
 
         <section
           aria-label="مرحباً بك في مجلس الألعاب"

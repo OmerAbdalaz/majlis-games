@@ -1,202 +1,152 @@
-import { useState } from 'react';
 import type { GameSkin } from '../../data/skins';
+import type { PlayerNum } from '../../types/games';
 import {
-  HAREEG_COLORS,
+  getHareegScore,
   getValidHareegCards,
   type HareegCard,
-  type HareegColor,
   type HareegState,
 } from '../hareeg';
 
-const COLOR_STYLES: Record<HareegColor, { bg: string; label: string }> = {
-  red: { bg: 'bg-red-600', label: 'أحمر' },
-  green: { bg: 'bg-emerald-600', label: 'أخضر' },
-  blue: { bg: 'bg-blue-600', label: 'أزرق' },
-  yellow: { bg: 'bg-amber-400', label: 'أصفر' },
-};
+const SUIT_MARKS = {
+  clubs: '♣',
+  diamonds: '♦',
+  hearts: '♥',
+  spades: '♠',
+} as const;
 
-function cardLabel(card: HareegCard): string {
-  if (typeof card.value === 'number') return String(card.value);
-  if (card.value === 'draw2') return '+2';
-  if (card.value === 'wildDraw4') return '+4';
-  if (card.value === 'skip') return 'منع';
-  if (card.value === 'reverse') return 'عكس';
-  return 'لون';
+function rankLabel(rank: number): string {
+  if (rank === 1) return 'A';
+  if (rank === 11) return 'J';
+  if (rank === 12) return 'Q';
+  if (rank === 13) return 'K';
+  return String(rank);
 }
 
 function PlayingCard({
   card,
   disabled,
   onClick,
-  className = '',
+  selected = false,
+  skin,
 }: {
   card: HareegCard;
   disabled: boolean;
   onClick?: () => void;
-  className?: string;
+  selected?: boolean;
+  skin?: GameSkin;
 }) {
-  const color = card.color ? COLOR_STYLES[card.color].bg : 'bg-slate-800';
+  const isRed = card.suit === 'hearts' || card.suit === 'diamonds';
   return (
     <button
       type="button"
       onClick={onClick}
       disabled={disabled}
-      aria-label={`${card.color ? COLOR_STYLES[card.color].label : 'بلا لون'} ${cardLabel(card)}`}
-      className={`relative flex h-24 w-[3.4rem] shrink-0 flex-col items-center justify-center rounded-xl border-2 border-white/90 text-xl font-black text-white shadow-lg transition-transform sm:h-28 sm:w-[4rem] ${
-        `${color} ${className}`
-      } ${
-        disabled
-          ? 'opacity-45'
-          : 'hover:-translate-y-1 active:scale-95'
+      aria-label={`${rankLabel(card.rank)} ${SUIT_MARKS[card.suit]}`}
+      className={`relative flex aspect-[0.68] w-full max-w-[4.3rem] max-[560px]:max-w-[3rem] flex-col items-center justify-center rounded-lg border bg-gradient-to-br from-white to-[#E8E4DA] p-1 font-black shadow-md transition-transform disabled:opacity-45 ${
+        selected ? '-translate-y-1 ring-2 ring-[#FFE89C]' : 'hover:-translate-y-1 active:scale-95'
       }`}
+      style={{ borderColor: skin?.boardBorder ?? '#D4AF37', color: isRed ? '#C62828' : '#17251D' }}
     >
-      <span className="absolute inset-1 rounded-[40%] border border-white/55" aria-hidden="true" />
-      <span className="relative drop-shadow">{cardLabel(card)}</span>
+      <span className="self-start text-sm leading-none">{rankLabel(card.rank)}</span>
+      <span className="text-2xl leading-none">{SUIT_MARKS[card.suit]}</span>
+      <span className="self-end rotate-180 text-sm leading-none">{rankLabel(card.rank)}</span>
     </button>
+  );
+}
+
+function CardBack({ skin }: { skin?: GameSkin }) {
+  return (
+    <div
+      aria-hidden="true"
+      className="flex aspect-[0.68] w-8 items-center justify-center rounded-md border-2 bg-gradient-to-br from-[#7A1C24] to-[#26101A] text-[9px] font-black text-[#FFF0A6] shadow"
+      style={{
+        borderColor: skin?.boardBorder ?? '#F5DC84',
+        background: skin
+          ? `linear-gradient(145deg, ${skin.p1Fill} 0%, ${skin.boardFrame} 55%, ${skin.boardFelt} 100%)`
+          : undefined,
+      }}
+    >
+      م
+    </div>
   );
 }
 
 interface HareegBoardProps {
   state: HareegState;
   disabled: boolean;
+  handPlayer: PlayerNum;
   hintCardId: number | null;
-  onPlay: (card: HareegCard, color?: HareegColor) => void;
-  onDraw: () => void;
-  onPass: () => void;
+  onPlay: (card: HareegCard) => void;
   skin?: GameSkin;
 }
 
 export function HareegBoard({
   state,
   disabled,
+  handPlayer,
   hintCardId,
   onPlay,
-  onDraw,
-  onPass,
   skin,
 }: HareegBoardProps) {
-  const [pendingWild, setPendingWild] = useState<HareegCard | null>(null);
-  const hand = state.turn === 1 ? state.hands.p1 : state.hands.p2;
-  const opponentHand = state.turn === 1 ? state.hands.p2 : state.hands.p1;
+  const hand = handPlayer === 1 ? state.hands.p1 : state.hands.p2;
+  const opponentHand = handPlayer === 1 ? state.hands.p2 : state.hands.p1;
   const validIds = new Set(getValidHareegCards(state).map((card) => card.id));
-  const top = state.discardPile[state.discardPile.length - 1];
-  const canDraw = !disabled && state.drawnCardId === null && (
-    state.pendingDraw > 0 || getValidHareegCards(state).length === 0
-  );
-
-  const play = (card: HareegCard) => {
-    if (card.value === 'wild' || card.value === 'wildDraw4') {
-      setPendingWild(card);
-      return;
-    }
-    onPlay(card);
-  };
+  const p1Score = getHareegScore(state, 1);
+  const p2Score = getHareegScore(state, 2);
 
   return (
-    <div className="flex h-full w-full max-w-3xl flex-col items-center justify-between gap-4 py-3">
-      <div className="flex w-full items-center justify-between rounded-2xl border border-[#D4AF37]/30 bg-[#082419]/80 px-4 py-2 text-sm font-bold text-[#F5EFE0]">
-        <span>الخصم · {opponentHand.length} ورقة</span>
-        <span>
-          {state.pendingDraw > 0 ? `عقوبة السحب: ${state.pendingDraw}` : 'طابق اللون أو الرقم'}
-        </span>
+    <div className="flex h-full min-h-0 w-full max-w-3xl flex-col gap-2 overflow-hidden py-1">
+      <div className="grid shrink-0 grid-cols-2 gap-2 rounded-xl border border-[#D4AF37]/30 bg-[#082419]/85 px-3 py-2 text-center text-xs font-extrabold text-[#F5EFE0]">
+        <span>اللاعب ١ · {p1Score} نقطة · {state.hands.p1.length} ورقة</span>
+        <span>اللاعب ٢ · {p2Score} نقطة · {state.hands.p2.length} ورقة</span>
       </div>
 
-      <div className="flex min-h-40 flex-1 items-center justify-center gap-5">
-        <div className="flex -space-x-5 rtl:space-x-reverse" aria-label={`أوراق الخصم ${opponentHand.length}`}>
-          {opponentHand.slice(0, Math.min(5, opponentHand.length)).map((card, index) => (
-            <div
-              key={card.id}
-              aria-hidden="true"
-              className="flex h-20 w-12 items-center justify-center rounded-lg border-2 bg-gradient-to-br from-[#7A1C24] to-[#26101A] text-xs font-black text-[#FFF0A6] shadow-lg"
-              style={{
-                zIndex: index,
-                borderColor: skin?.boardBorder ?? '#F5DC84',
-                color: skin?.p1Accent ?? '#FFF0A6',
-                background: skin
-                  ? `linear-gradient(145deg, ${skin.p1Fill} 0%, ${skin.boardFrame} 55%, ${skin.boardFelt} 100%)`
-                  : undefined,
-              }}
-            >
-              مجلس
+      <div className="flex shrink-0 items-center justify-between rounded-xl border border-[#D4AF37]/25 bg-[#082419]/70 px-3 py-1.5 max-[560px]:py-1">
+        <span className="text-xs font-bold text-[#D8E5DC]">أوراق الخصم</span>
+        <div className="flex -space-x-3 rtl:space-x-reverse">
+          {opponentHand.slice(0, 5).map((card) => <CardBack key={card.id} skin={skin} />)}
+        </div>
+        <span className="text-xs font-bold text-[#D8E5DC]">{opponentHand.length} ورقة</span>
+      </div>
+
+      <section
+        aria-label="أوراق الطاولة"
+        className="flex min-h-16 max-[560px]:min-h-10 flex-1 flex-wrap content-center items-center justify-center gap-1.5 overflow-y-auto rounded-2xl border-2 border-[#D4AF37]/45 bg-[radial-gradient(ellipse_at_50%_35%,#20714C,#0B3627_72%)] p-2 max-[560px]:p-1 shadow-inner"
+      >
+        {state.table.length ? (
+          state.table.map((card) => (
+            <div key={card.id} className="w-10">
+              <PlayingCard card={card} disabled skin={skin} />
             </div>
-          ))}
-        </div>
+          ))
+        ) : (
+          <p className="text-sm font-bold text-[#D7E8DE]">الطاولة فارغة — ابدأ جولة جمع جديدة</p>
+        )}
+      </section>
 
-        <button
-          type="button"
-          disabled={!canDraw}
-          onClick={onDraw}
-          className="flex h-24 w-[3.4rem] shrink-0 items-center justify-center rounded-xl border-2 border-dashed border-[#F5DC84] bg-[#401620] text-center text-xs font-extrabold text-[#FFF0A6] shadow-lg disabled:opacity-40 sm:h-28 sm:w-[4rem]"
-          aria-label={state.pendingDraw > 0 ? `اسحب ${state.pendingDraw} ورقة` : 'اسحب ورقة'}
-        >
-          {state.pendingDraw > 0 ? `+${state.pendingDraw}` : 'اسحب'}
-        </button>
-
-        <div className="text-center text-xs font-bold text-[#C9D6CE]">
-          <p className="mb-1">الورقة الحالية</p>
-          <PlayingCard card={top} disabled />
-          <p className={`mt-2 rounded-full px-3 py-1 text-white ${COLOR_STYLES[state.currentColor].bg}`}>
-            {COLOR_STYLES[state.currentColor].label}
-          </p>
-        </div>
+      <div className="flex shrink-0 items-center justify-between text-[11px] font-bold text-[#D7E8DE]">
+        <span>باقي في الرزمة: {state.drawPile.length}</span>
+        <span>{state.basras.p1 + state.basras.p2} بسرة · +10 لكل بسرة</span>
       </div>
 
-      <div className="w-full rounded-2xl border border-[#D4AF37]/35 bg-[#082419]/90 p-3">
-        <div className="mb-2 flex items-center justify-between text-sm font-extrabold text-[#FFE89C]">
-          <span>أوراق اللاعب {state.turn}</span>
+      <section className="shrink-0 rounded-2xl border border-[#D4AF37]/35 bg-[#082419]/90 p-2 max-[560px]:p-1">
+        <div className="mb-1.5 max-[560px]:mb-1 flex items-center justify-between text-xs font-extrabold text-[#FFE89C]">
+          <span>{disabled ? 'انتظر دورك' : `دور اللاعب ${handPlayer} · العب ورقة`}</span>
           <span>{hand.length} ورقة</span>
         </div>
-        <div className="flex min-h-28 gap-2 overflow-x-auto px-1 py-2">
+        <div className="grid grid-cols-4 justify-items-center gap-1.5">
           {hand.map((card) => (
             <PlayingCard
               key={card.id}
               card={card}
-              disabled={disabled || !validIds.has(card.id)}
-              onClick={() => play(card)}
-              className={hintCardId === card.id ? 'ring-4 ring-[#FFF0A6] -translate-y-1' : ''}
+              disabled={disabled || state.turn !== handPlayer || !validIds.has(card.id)}
+              onClick={() => onPlay(card)}
+              selected={hintCardId === card.id}
+              skin={skin}
             />
           ))}
         </div>
-        {state.drawnCardId !== null && !disabled && (
-          <button
-            type="button"
-            onClick={onPass}
-            className="mt-2 w-full rounded-xl border border-[#D4AF37]/50 bg-[#143B2D] py-2 text-sm font-bold text-[#F5EFE0]"
-          >
-            احتفظ بالورقة وأنهِ دوري
-          </button>
-        )}
-      </div>
-
-      {pendingWild && !disabled && (
-        <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/65 p-4">
-          <div className="w-full max-w-xs rounded-2xl border-2 border-[#D4AF37] bg-[#0B2D20] p-5 text-center shadow-2xl">
-            <h2 className="mb-4 text-lg font-extrabold text-[#FFE89C]">اختر اللون</h2>
-            <div className="grid grid-cols-2 gap-3">
-              {HAREEG_COLORS.map((color) => (
-                <button
-                  key={color}
-                  type="button"
-                  onClick={() => {
-                    onPlay(pendingWild, color);
-                    setPendingWild(null);
-                  }}
-                  className={`rounded-xl py-3 font-extrabold text-white ${COLOR_STYLES[color].bg}`}
-                >
-                  {COLOR_STYLES[color].label}
-                </button>
-              ))}
-            </div>
-            <button
-              type="button"
-              onClick={() => setPendingWild(null)}
-              className="mt-4 text-sm font-bold text-[#C9D6CE]"
-            >
-              إلغاء
-            </button>
-          </div>
-        </div>
-      )}
+      </section>
     </div>
   );
 }

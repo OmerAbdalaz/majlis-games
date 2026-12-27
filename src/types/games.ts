@@ -211,8 +211,8 @@ export const GAMES_LIST: GameMeta[] = [
   },
   {
     id: 'hareeg',
-    name: 'كوتشينة الحريق',
-    shortTag: 'كوتشينة سودانية',
+    name: 'كوتشينة البصرة',
+    shortTag: 'بصرة · 52 ورقة',
     player1Label: 'الذهبي',
     player2Label: 'الأبنوس',
   },

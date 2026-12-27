@@ -78,7 +78,7 @@ export const STORE_GAME_TABS: StoreGameTab[] = [
   { gameId: 'connect4', label: 'أربعة في صف', sectionHint: '١٠٠ تصميم نقوش وزخارف فاخرة' },
   { gameId: 'safarjat', label: 'صفرجت', sectionHint: '١٠٠ تصميم تراثي ونقوش سودانية' },
   { gameId: 'backgammon', label: 'الطاولة', sectionHint: '١٠٠ تشكيلة للأحجار والنرد' },
-  { gameId: 'hareeg', label: 'الحريق', sectionHint: '١٠٠ نقش لأوراق الكوتشينة' },
+  { gameId: 'hareeg', label: 'البصرة', sectionHint: '١٠٠ نقش لأوراق الكوتشينة' },
 ];
 
 export const STORE_GAME_TABS_MAP: Record<GameId, StoreGameTab> = STORE_GAME_TABS.reduce(

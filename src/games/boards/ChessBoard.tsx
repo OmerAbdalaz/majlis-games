@@ -21,20 +21,10 @@ interface ChessBoardProps {
   onMove: (move: ChessMove) => void;
 }
 
-// Pixel-matched dark charcoal marble (#141414) & warm ivory marble (#F3ECE1)
-const DARK_MARBLE_BASE = '#141414';
-const LIGHT_MARBLE_BASE = '#F3ECE1';
-
-// 100% offline embedded SVG marble/dark-wood grain textures
-const DARK_MARBLE_SVG = `url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120' viewBox='0 0 120 120'%3E%3Cfilter id='dm'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.035 0.14' numOctaves='3' seed='11'/%3E%3CfeColorMatrix values='0 0 0 0 0.22 0 0 0 0 0.20 0 0 0 0 0.18 0 0 0 0.26 0'/%3E%3C/filter%3E%3Crect width='120' height='120' filter='url(%23dm)'/%3E%3Cpath d='M0 28 Q36 14 78 32 T120 22 M0 82 Q44 96 86 72 T120 88' stroke='%232E2A26' stroke-opacity='0.34' stroke-width='1.1' fill='none'/%3E%3C/svg%3E")`;
-
-const LIGHT_MARBLE_SVG = `url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120' viewBox='0 0 120 120'%3E%3Cfilter id='lm'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.03 0.12' numOctaves='3' seed='23'/%3E%3CfeColorMatrix values='0 0 0 0 0.72 0 0 0 0 0.64 0 0 0 0 0.54 0 0 0 0.22 0'/%3E%3C/filter%3E%3Crect width='120' height='120' filter='url(%23lm)'/%3E%3Cpath d='M0 34 Q42 18 82 40 T120 28 M0 90 Q38 72 78 96 T120 80' stroke='%23CFC0AB' stroke-opacity='0.28' stroke-width='1.1' fill='none'/%3E%3C/svg%3E")`;
-
 const FILES = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h'];
 const ARABIC_RANKS = ['١', '٢', '٣', '٤', '٥', '٦', '٧', '٨'];
-
-// 100% offline embedded dark walnut wood-grain texture for the board frame
-const WOOD_FRAME_SVG = `url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='240' viewBox='0 0 240 240'%3E%3Crect width='240' height='240' fill='%234A220C'/%3E%3Cpath d='M0 16 Q60 6 120 20 T240 14 M0 42 Q70 54 140 36 T240 46 M0 74 Q50 62 118 82 T240 70 M0 112 Q80 98 156 120 T240 108 M0 148 Q64 162 132 140 T240 154 M0 186 Q72 174 148 196 T240 182 M0 220 Q60 232 128 212 T240 224' stroke='%23281004' stroke-opacity='0.52' stroke-width='2.4' fill='none'/%3E%3Cpath d='M0 28 Q80 18 160 32 T240 26 M0 92 Q66 84 142 100 T240 88 M0 166 Q70 156 146 174 T240 162 M0 204 Q56 196 130 210 T240 200' stroke='%23783C19' stroke-opacity='0.34' stroke-width='1.5' fill='none'/%3E%3C/svg%3E")`;
+const DARK_SQUARE = '#769656';
+const LIGHT_SQUARE = '#eeeed2';
 
 export function ChessBoard({
   state,
@@ -48,16 +38,15 @@ export function ChessBoard({
   const isDefaultChessSkin = !skin || skin.id === 'chess_01' || Boolean(skin.isDefaultSprites);
   const frameBgStyle = isDefaultChessSkin
     ? {
-        backgroundImage: `${WOOD_FRAME_SVG}`,
-        backgroundSize: '200px 200px',
-        border: '1px solid #966524',
+        backgroundColor: '#262421',
+        border: '1px solid #3d3b38',
       }
     : {
         background: `linear-gradient(145deg, color-mix(in srgb, ${skin.boardFrame} 82%, #fff 18%) 0%, ${skin.boardFrame} 55%, #070503 100%)`,
         border: `1.5px solid ${skin.boardBorder}`,
       };
-  const lightBase = isDefaultChessSkin ? LIGHT_MARBLE_BASE : skin.squareLight;
-  const darkBase = isDefaultChessSkin ? DARK_MARBLE_BASE : skin.squareDark;
+  const lightBase = isDefaultChessSkin ? LIGHT_SQUARE : skin.squareLight;
+  const darkBase = isDefaultChessSkin ? DARK_SQUARE : skin.squareDark;
   const [selected, setSelected] = useState<[number, number] | null>(null);
   const [pendingPromo, setPendingPromo] = useState<ChessMove | null>(null);
 
@@ -100,27 +89,20 @@ export function ChessBoard({
 
   return (
     <div className="relative flex w-full max-w-[min(95vw,calc(100dvh-250px),500px)] flex-col items-center">
-      {/* Thick realistic dark walnut wooden frame with deep floating shadow */}
       <div
-        className="w-full rounded-[9px] p-[9px] sm:p-[11px]"
+        className="w-full rounded-md p-1.5 sm:p-2"
         style={{
           ...frameBgStyle,
-          boxShadow: `
-            0 30px 60px rgba(0, 0, 0, 0.88),
-            0 14px 28px rgba(0, 0, 0, 0.72),
-            inset 0 2px 2px rgba(255, 222, 152, 0.34),
-            inset 0 -3px 5px rgba(15, 6, 2, 0.85),
-            0 0 0 1px rgba(20, 8, 2, 0.9),
-            0 0 24px rgba(16, 185, 129, 0.08)
-          `,
+          boxShadow: '0 12px 30px rgba(0,0,0,0.42)',
         }}
       >
         <div
           dir="ltr"
-          className="relative grid w-full aspect-square grid-cols-8 grid-rows-8 overflow-visible rounded-[3px]"
+          className="relative isolate grid w-full aspect-square grid-cols-8 grid-rows-8 overflow-visible rounded-sm"
           style={{
             backgroundColor: darkBase,
-            boxShadow: `0 0 0 1.5px ${isDefaultChessSkin ? '#B58833' : skin.boardBorder}, inset 0 0 0 1px rgba(0, 0, 0, 0.75), inset 0 2px 8px rgba(0, 0, 0, 0.4)`,
+            boxShadow: `0 0 0 1px ${isDefaultChessSkin ? '#3d3b38' : skin.boardBorder}`,
+            transform: 'translateZ(0)',
           }}
         >
           {rows.map((r, visualRowIdx) =>
@@ -139,28 +121,11 @@ export function ChessBoard({
               const isCheckedKing =
                 state.check && piece?.type === 'k' && piece.color === turnColor;
 
-              const bgPosX = (r * 37 + c * 53) % 100;
-              const bgPosY = (r * 61 + c * 29) % 100;
-
               const squareStyle = isCheckedKing
-                ? {
-                    backgroundColor: '#991B1B',
-                    backgroundImage:
-                      'radial-gradient(circle, #FF3B3B 0%, #B91C1C 62%, #5C0B0B 100%)',
-                  }
+                ? { backgroundColor: '#c3443f' }
                 : isLight
-                  ? {
-                      backgroundColor: lightBase,
-                      backgroundImage: isDefaultChessSkin ? LIGHT_MARBLE_SVG : undefined,
-                      backgroundSize: '130px 130px',
-                      backgroundPosition: `${bgPosX}% ${bgPosY}%`,
-                    }
-                  : {
-                      backgroundColor: darkBase,
-                      backgroundImage: isDefaultChessSkin ? DARK_MARBLE_SVG : undefined,
-                      backgroundSize: '130px 130px',
-                      backgroundPosition: `${bgPosX}% ${bgPosY}%`,
-                    };
+                  ? { backgroundColor: lightBase }
+                  : { backgroundColor: darkBase };
 
               const coordColor = isLight ? 'text-[#2B2017]/90' : 'text-[#F3ECE1]/90';
               const showRank = visualColIdx === 0;

@@ -177,7 +177,7 @@ function Connect4Icon3D({ size }: { size: number }) {
 
 function HareegIcon({ size }: { size: number }) {
   return (
-    <svg width={size} height={size} viewBox="0 0 120 120" fill="none" aria-label="لعبة الحريق">
+    <svg width={size} height={size} viewBox="0 0 120 120" fill="none" aria-label="لعبة البصرة">
       <rect width="120" height="120" rx="18" fill="#082419" />
       <rect x="25" y="25" width="47" height="66" rx="8" fill="#A51F32" stroke="#F5DC84" strokeWidth="3" transform="rotate(-12 25 25)" />
       <rect x="49" y="28" width="47" height="66" rx="8" fill="#F5EFE0" stroke="#D4AF37" strokeWidth="3" transform="rotate(9 49 28)" />
