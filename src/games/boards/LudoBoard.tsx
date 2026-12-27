@@ -140,6 +140,13 @@ function CornerPlayerDiceBox({
       >
         <DiceCube value={shownFace} rolling={rolling} pipColor={meta.dotColor} />
       </button>
+      <span
+        aria-label={`نتيجة النرد: ${shownFace}`}
+        aria-live={rolling ? 'off' : 'polite'}
+        className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-[#FFE89C] bg-[#F5DC84] text-xl font-black leading-none tabular-nums text-[#1A1002] shadow-[0_2px_0_#A67E1C,0_3px_8px_rgba(0,0,0,0.5)] sm:h-9 sm:w-9 sm:text-2xl"
+      >
+        {shownFace}
+      </span>
 
       {/* Player Meta Label beside the Die */}
       <div className="flex min-w-[46px] flex-col gap-0.5 text-right sm:min-w-[58px]">
