@@ -31,6 +31,7 @@ const KEYS = {
   levelCompleted: 'majlis_level_completed_v1',
   dailyReward: 'majlis_last_daily_reward_v1',
   roundsCompleted: 'majlis_rounds_completed_v1',
+  matchStake: 'majlis_match_stake_v1',
   unlockedSkins: 'majlis_unlocked_skins_v1',
   equippedSkins: 'majlis_equipped_skins_v1',
 };
@@ -163,6 +164,27 @@ export function saveCoins(value: number): void {
     localStorage.setItem(KEYS.coins, String(Math.max(0, Math.floor(value))));
   } catch {
     // ignore
+  }
+}
+
+const MATCH_STAKES = [50, 200, 1_000, 5_000];
+
+export function loadMatchStake(): number {
+  try {
+    const raw = Number(localStorage.getItem(KEYS.matchStake));
+    if (MATCH_STAKES.includes(raw)) return raw;
+  } catch {
+    // ignore storage errors
+  }
+  return MATCH_STAKES[0];
+}
+
+export function saveMatchStake(value: number): void {
+  if (!MATCH_STAKES.includes(value)) return;
+  try {
+    localStorage.setItem(KEYS.matchStake, String(value));
+  } catch {
+    // ignore storage errors
   }
 }
 

@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { ArrowRight, Copy, DoorOpen, Globe, Plus, Radio, Share2, Users } from 'lucide-react';
+import { ArrowRight, Copy, DoorOpen, Globe, Plus, Radio, RotateCcw, Share2, Users } from 'lucide-react';
 import type {
   ActiveOnlineRoom,
   GameId,
@@ -16,6 +16,7 @@ interface OnlineViewProps {
   initialGameId?: GameId | null;
   playerName: string;
   connState: ConnectionState;
+  onRetryConnection: () => void;
   publicRooms: OnlineRoomSummary[];
   activeRoom: ActiveOnlineRoom | null;
   errorMsg: string | null;
@@ -31,6 +32,7 @@ export function OnlineView({
   initialGameId = null,
   playerName,
   connState,
+  onRetryConnection,
   publicRooms,
   activeRoom,
   errorMsg,
@@ -80,6 +82,19 @@ export function OnlineView({
             <p role="status" className="rounded-xl border border-[#D4AF37]/25 bg-[#071F16]/70 px-3 py-2 text-center text-sm font-semibold leading-relaxed text-[#F5DC84]">
               جاري الاتصال بخادم اللعب... قد يستغرق الاتصال الأول 50 ثانية
             </p>
+          )}
+          {connState === 'disconnected' && (
+            <button
+              type="button"
+              onClick={() => {
+                sfx.tap();
+                onRetryConnection();
+              }}
+              className="flex w-full items-center justify-center gap-2 rounded-xl border border-[#D4AF37]/35 bg-[#0A2A1E] px-3 py-2 text-sm font-bold text-[#F5DC84] hover:border-[#F5DC84]"
+            >
+              <RotateCcw className="h-4 w-4" />
+              إعادة المحاولة
+            </button>
           )}
           {activeRoom ? (
             <div className="rounded-2xl border border-[#D4AF37]/35 bg-[#071F16]/75 p-5 text-center">

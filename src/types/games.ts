@@ -16,7 +16,7 @@ export type AiDifficulty = 'easy' | 'medium' | 'hard';
 export type NavTab = 'games' | 'online' | 'shop' | 'stats' | 'about';
 
 export const WIN_COIN_REWARD = 25;
-export const AD_COIN_REWARD = 50;
+export const AD_COIN_REWARD = 100;
 export const DAILY_REWARD_COINS = 20;
 export const DAILY_REWARD_INTERVAL_MS = 24 * 60 * 60 * 1000;
 export const TURN_TIMER_SECONDS = 50;

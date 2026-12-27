@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { ArrowRight, Check, Cpu, Globe, Play, Users, X } from 'lucide-react';
+import { ArrowRight, Check, Coins, Cpu, Globe, Lock, Play, Users, X } from 'lucide-react';
 import {
   AI_DIFFICULTIES,
   GAME_LEVELS_12,
@@ -15,6 +15,9 @@ import { GameEmblem } from './icons/GameEmblems';
 
 interface PreGameSetupModalProps {
   gameId: GameId | null;
+  coins: number;
+  initialStake: number;
+  initialCompletedLevels: number[];
   initialDifficulty: AiDifficulty;
   initialSelectedLevel: number;
   initialLudoPlayerCount: 2 | 3 | 4;
@@ -32,6 +35,7 @@ interface PreGameSetupModalProps {
     playerNames: string[];
     pieceThemeId: PieceThemeId;
     selectedLevel: number;
+    stake: number;
     aiTimerEnabled: boolean;
   }) => void;
 }
@@ -65,6 +69,9 @@ const COLOR_HEX_BY_PLAYER: Record<LudoPlayerNum, string> = {
 
 export function PreGameSetupModal({
   gameId,
+  coins,
+  initialStake,
+  initialCompletedLevels,
   initialDifficulty,
   initialSelectedLevel,
   initialLudoPlayerCount,
@@ -78,6 +85,8 @@ export function PreGameSetupModal({
   const [step, setStep] = useState<SetupStep>('mode');
   const [difficulty, setDifficulty] = useState<AiDifficulty>(initialDifficulty);
   const [selectedLevel, setSelectedLevel] = useState(initialSelectedLevel);
+  const [selectedStake, setSelectedStake] = useState(initialStake);
+  const [completedLevels, setCompletedLevels] = useState(initialCompletedLevels);
   const [aiTimerEnabled, setAiTimerEnabled] = useState(false);
   const [playerCount, setPlayerCount] = useState<2 | 3 | 4>(initialLudoPlayerCount);
   const [playerColor, setPlayerColor] = useState<LudoPlayerNum>(initialLudoPlayerColor);
@@ -94,18 +103,24 @@ export function PreGameSetupModal({
       setStep('mode');
       setDifficulty(initialDifficulty);
       setSelectedLevel(initialSelectedLevel);
+      setSelectedStake(initialStake);
+      setCompletedLevels(initialCompletedLevels);
       setAiTimerEnabled(false);
       setPlayerCount(initialLudoPlayerCount);
       setPlayerColor(initialLudoPlayerColor);
       setPlayerNames([initialPlayerName, 'اللاعب الثاني', 'اللاعب الثالث', 'اللاعب الرابع']);
       setPieceThemeId(initialPieceThemeId);
     }
-  }, [gameId, initialDifficulty, initialSelectedLevel, initialLudoPlayerCount, initialLudoPlayerColor, initialPlayerName, initialPieceThemeId]);
+  }, [gameId, initialDifficulty, initialSelectedLevel, initialStake, initialCompletedLevels, initialLudoPlayerCount, initialLudoPlayerColor, initialPlayerName, initialPieceThemeId]);
 
   if (!gameId) return null;
 
   const meta = GAMES_MAP[gameId];
   const isLudo = gameId === 'ludo';
+  const isLevelUnlocked = (level: number) =>
+    level === 1 ||
+    completedLevels.includes(level) ||
+    completedLevels.includes(level - 1);
   const handleSelectAiMode = () => {
     sfx.tap();
     setStep('ai');
@@ -122,6 +137,7 @@ export function PreGameSetupModal({
   };
 
   const handleLaunchAi = () => {
+    if (coins < selectedStake || !isLevelUnlocked(selectedLevel)) return;
     sfx.tap();
     onStartGame({
       gameId,
@@ -132,11 +148,13 @@ export function PreGameSetupModal({
       playerNames: [playerNames[0] || initialPlayerName, 'الكمبيوتر'],
       pieceThemeId,
       selectedLevel,
+      stake: selectedStake,
       aiTimerEnabled,
     });
   };
 
   const handleLaunchLocalPlayers = () => {
+    if (coins < selectedStake) return;
     sfx.tap();
     onStartGame({
       gameId,
@@ -147,6 +165,7 @@ export function PreGameSetupModal({
       playerNames: playerNames.slice(0, isLudo ? playerCount : 2),
       pieceThemeId,
       selectedLevel,
+      stake: selectedStake,
       aiTimerEnabled: false,
     });
   };
@@ -331,6 +350,43 @@ export function PreGameSetupModal({
           {/* STEP 1: Choose Mode (AI / Friend / Online) */}
           {step === 'mode' && (
             <div className="flex flex-col gap-3 px-5 pb-6 pt-2">
+              <section className="rounded-2xl border border-[#D4AF37]/35 bg-[#082419]/80 p-3">
+                <div className="mb-2 flex items-center justify-between gap-2 text-xs font-extrabold text-[#FFE89C]">
+                  <span>طاولة الرهان</span>
+                  <span className="inline-flex items-center gap-1 text-[#F5DC84]">
+                    <Coins className="h-3.5 w-3.5" />
+                    {coins}
+                  </span>
+                </div>
+                <div className="grid grid-cols-4 gap-1.5">
+                  {[50, 200, 1_000, 5_000].map((stake) => {
+                    const active = selectedStake === stake;
+                    const affordable = coins >= stake;
+                    return (
+                      <button
+                        key={stake}
+                        type="button"
+                        disabled={!affordable}
+                        onClick={() => {
+                          sfx.tap();
+                          setSelectedStake(stake);
+                        }}
+                        className={`rounded-xl border px-1 py-2 text-xs font-extrabold tabular-nums transition-colors disabled:cursor-not-allowed disabled:opacity-40 ${
+                          active
+                            ? 'border-[#FFF0A6] bg-[#D4AF37] text-[#0A2E20]'
+                            : 'border-[#D4AF37]/25 bg-[#0A2C1F] text-[#D8E4DE] hover:border-[#D4AF37]/60'
+                        }`}
+                      >
+                        {stake.toLocaleString('en-US')}
+                      </button>
+                    );
+                  })}
+                </div>
+                <p className="mt-2 text-[10px] font-semibold text-[#B6C5BC]">
+                  تُخصم عند بدء المباراة، ويحصل الفائز على ضعف الرهان.
+                </p>
+              </section>
+
               <button
                 type="button"
                 onClick={handleSelectAiMode}
@@ -408,22 +464,35 @@ export function PreGameSetupModal({
                 </div>
                 <div className="grid grid-cols-4 gap-1.5">
                   {GAME_LEVELS_12.map((lv) => (
-                    <button
-                      key={lv.level}
-                      type="button"
-                      onClick={() => {
-                        sfx.tap();
-                        setSelectedLevel(lv.level);
-                      }}
-                      className={`rounded-xl border px-1 py-2 text-center transition-all ${
-                        selectedLevel === lv.level
-                          ? 'border-[#FFF0A6] bg-[#D4AF37] text-[#0A2E20]'
-                          : 'border-[#D4AF37]/20 bg-[#0E3627] text-[#D8E4DE]'
-                      }`}
-                    >
-                      <span className="block text-[10px] font-black tabular-nums">{lv.level}</span>
-                      <span className="block truncate text-[9px] font-bold">{lv.title}</span>
-                    </button>
+                    (() => {
+                      const unlocked = isLevelUnlocked(lv.level);
+                      return (
+                        <button
+                          key={lv.level}
+                          type="button"
+                          disabled={!unlocked}
+                          onClick={() => {
+                            if (!unlocked) return;
+                            sfx.tap();
+                            setSelectedLevel(lv.level);
+                          }}
+                          className={`rounded-xl border px-1 py-2 text-center transition-all disabled:cursor-not-allowed disabled:opacity-40 ${
+                            selectedLevel === lv.level
+                              ? 'border-[#FFF0A6] bg-[#D4AF37] text-[#0A2E20]'
+                              : unlocked
+                                ? 'border-[#D4AF37]/20 bg-[#0E3627] text-[#D8E4DE]'
+                                : 'border-white/10 bg-[#071E15] text-[#77877D]'
+                          }`}
+                        >
+                          <span className="block text-[10px] font-black tabular-nums">{lv.level}</span>
+                          {unlocked ? (
+                            <span className="block truncate text-[9px] font-bold">{lv.title}</span>
+                          ) : (
+                            <Lock className="mx-auto mt-0.5 h-3 w-3" aria-label="مقفل" />
+                          )}
+                        </button>
+                      );
+                    })()
                   ))}
                 </div>
               </div>
@@ -511,8 +580,9 @@ export function PreGameSetupModal({
 
               <button
                 type="button"
+                disabled={coins < selectedStake || !isLevelUnlocked(selectedLevel)}
                 onClick={handleLaunchAi}
-                className="flex w-full items-center justify-center gap-2 rounded-2xl border-2 border-[#FFF0A6] py-3.5 text-base font-black text-[#1A1002] shadow-[0_10px_24px_rgba(212,175,55,0.38)] transition-transform hover:scale-[1.01] active:scale-[0.98]"
+                className="flex w-full items-center justify-center gap-2 rounded-2xl border-2 border-[#FFF0A6] py-3.5 text-base font-black text-[#1A1002] shadow-[0_10px_24px_rgba(212,175,55,0.38)] transition-transform hover:scale-[1.01] active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50"
                 style={{
                   background: 'linear-gradient(180deg, #FFEFA8 0%, #D4AF37 68%, #A67B14 100%)',
                 }}
@@ -580,8 +650,9 @@ export function PreGameSetupModal({
 
               <button
                 type="button"
+                disabled={coins < selectedStake}
                 onClick={handleLaunchLocalPlayers}
-                className="flex w-full items-center justify-center gap-2 rounded-2xl border-2 border-[#FFF0A6] py-3.5 text-base font-black text-[#1A1002] shadow-[0_10px_24px_rgba(212,175,55,0.38)] transition-transform hover:scale-[1.01] active:scale-[0.98]"
+                className="flex w-full items-center justify-center gap-2 rounded-2xl border-2 border-[#FFF0A6] py-3.5 text-base font-black text-[#1A1002] shadow-[0_10px_24px_rgba(212,175,55,0.38)] transition-transform hover:scale-[1.01] active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-50"
                 style={{
                   background: 'linear-gradient(180deg, #FFEFA8 0%, #D4AF37 68%, #A67B14 100%)',
                 }}

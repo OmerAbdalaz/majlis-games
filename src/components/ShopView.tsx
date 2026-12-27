@@ -7,6 +7,7 @@ import {
 } from '../types/games';
 import {
   getSkinsForGame,
+  getGameSkinPrice,
   STORE_GAME_TABS,
   STORE_GAME_TABS_MAP,
   type GameSkin,
@@ -111,7 +112,7 @@ export function ShopView({
           >
             <div className="min-w-0">
               <span className="block text-xs sm:text-sm font-extrabold text-[#FFF0B3] truncate">
-                +{AD_COIN_REWARD} كوينز مجاناً
+              كوينز مجاني (+{AD_COIN_REWARD})
               </span>
               <span className="block text-[11px] font-semibold text-[#C9D6CE]">
                 شاهد إعلاناً داخل التطبيق
@@ -189,7 +190,7 @@ export function ShopView({
             </p>
           </div>
           <span className="shrink-0 rounded-xl bg-[#134A35] border border-[#D4AF37]/30 px-2.5 py-1 text-xs font-extrabold text-[#FFF0B3] tabular-nums">
-            {unlockedCount} / 10 متاح
+            {unlockedCount} / 100 متاح
           </span>
         </div>
 
@@ -201,6 +202,7 @@ export function ShopView({
           {activeSkins.map((skin) => {
             const isUnlocked = skin.free || unlockedSet.has(skin.id);
             const isEquipped = equippedId === skin.id;
+            const price = getGameSkinPrice(skin);
 
             return (
               <div
@@ -280,7 +282,6 @@ export function ShopView({
                     <button
                       type="button"
                       onClick={() => {
-                        const price = skin.index * 50;
                         if (coins < price) {
                           sfx.tap();
                           showMsg(`تحتاج ${price} كوينز لشراء هذه التشكيلة`);
@@ -292,7 +293,7 @@ export function ShopView({
                       className="flex w-full items-center justify-center gap-1.5 rounded-xl bg-gradient-to-b from-[#FFF0B3] via-[#D4AF37] to-[#B0861C] py-2 text-xs font-extrabold text-[#0A2E20] shadow-[0_4px_12px_rgba(212,175,55,0.3)] hover:brightness-105 active:scale-[0.98] transition-all"
                     >
                       <Coins className="h-3.5 w-3.5" />
-                      <span>شراء · {skin.index * 50}</span>
+                      <span>شراء · {price.toLocaleString('en-US')}</span>
                     </button>
                     <button
                       type="button"

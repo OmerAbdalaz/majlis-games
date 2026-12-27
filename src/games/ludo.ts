@@ -110,6 +110,7 @@ export const LUDO_PLAYER_META: Record<LudoPlayerNum, LudoPlayerMeta> = {
 export interface LudoPlayerDieState {
   value: number;
   rollCount: number;
+  missedSixes?: number;
 }
 
 // Each token's progress: -1 = in base, 0..50 = on outer track, 51..55 = home lane, 56 = finished!
@@ -127,6 +128,7 @@ export interface LudoState {
   lastDie?: number | null;
   rollCount?: number;
   playerDice?: Partial<Record<LudoPlayerNum, LudoPlayerDieState>>;
+  diceQueue?: number[];
 }
 
 // Clockwise order around the board: Bottom-Left (1) -> Top-Left (3) -> Top-Right (2) -> Bottom-Right (4)
@@ -207,6 +209,7 @@ export function createLudoState(
     lastDie: null,
     rollCount: 0,
     playerDice: {},
+    diceQueue: [],
   };
 }
 
@@ -249,24 +252,58 @@ export function getLudoValidTokens(state: LudoState): number[] {
 
 export function rollLudoDie(state: LudoState): LudoState {
   if (state.winner || state.rolled) return state;
-  const die = 1 + Math.floor(Math.random() * 6);
-  const prevDie = state.playerDice?.[state.turn];
-  const nextPlayerDice: Partial<Record<LudoPlayerNum, LudoPlayerDieState>> = {
-    ...(state.playerDice ?? {}),
-    [state.turn]: {
-      value: die,
-      rollCount: (prevDie?.rollCount ?? 0) + 1,
-    },
-  };
-  return {
+  let nextPlayerDice = { ...(state.playerDice ?? {}) };
+  let missedSixes = nextPlayerDice[state.turn]?.missedSixes ?? 0;
+  let rollCount = state.rollCount ?? 0;
+  let sixStreak = state.sixStreak;
+  const diceQueue: number[] = [];
+  let forfeitTurn = false;
+
+  while (true) {
+    const die = missedSixes >= 3 ? 6 : 1 + Math.floor(Math.random() * 6);
+    const previous = nextPlayerDice[state.turn];
+    missedSixes = die === 6 ? 0 : missedSixes + 1;
+    rollCount++;
+    nextPlayerDice = {
+      ...nextPlayerDice,
+      [state.turn]: {
+        value: die,
+        rollCount: (previous?.rollCount ?? 0) + 1,
+        missedSixes,
+      },
+    };
+    diceQueue.push(die);
+    if (die !== 6) break;
+    sixStreak++;
+    if (sixStreak >= 3) {
+      forfeitTurn = true;
+      break;
+    }
+  }
+
+  let rolledState: LudoState = {
     ...state,
-    die,
+    die: diceQueue[0],
     rolled: true,
-    forfeitTurn: die === 6 && state.sixStreak >= 2,
-    lastDie: die,
-    rollCount: (state.rollCount ?? 0) + 1,
+    forfeitTurn,
+    lastDie: nextPlayerDice[state.turn]?.value ?? null,
+    rollCount,
     playerDice: nextPlayerDice,
+    diceQueue,
+    sixStreak: forfeitTurn ? sixStreak : 0,
   };
+
+  if (!forfeitTurn) {
+    for (let index = 0; index < diceQueue.length; index++) {
+      const candidate: LudoState = {
+        ...rolledState,
+        die: diceQueue[index],
+        diceQueue: diceQueue.slice(index),
+      };
+      if (getLudoValidTokens(candidate).length > 0) return candidate;
+    }
+  }
+  return rolledState;
 }
 
 export function passLudoTurn(state: LudoState): LudoState {
@@ -277,6 +314,7 @@ export function passLudoTurn(state: LudoState): LudoState {
     rolled: false,
     sixStreak: 0,
     forfeitTurn: false,
+    diceQueue: [],
   };
 }
 
@@ -335,12 +373,32 @@ export function applyLudoMove(state: LudoState, tokenIdx: number): LudoState | n
       lastMove: { player: p, tokenIdx, captured },
       sixStreak: 0,
       forfeitTurn: false,
+      diceQueue: [],
     };
   }
 
-  // Bonus roll if rolled 6 (up to 2 in a row), captured, or reached home goal
+  const remainingDice = (state.diceQueue ?? []).slice(1);
+  for (let index = 0; index < remainingDice.length; index++) {
+    const nextState: LudoState = {
+      ...state,
+      tokens,
+      turn: p,
+      die: remainingDice[index],
+      rolled: true,
+      winner: null,
+      lastMove: { player: p, tokenIdx, captured },
+      diceQueue: remainingDice.slice(index),
+      forfeitTurn: false,
+    };
+    if (getLudoValidTokens(nextState).length > 0) return nextState;
+  }
+
+  // Captures and reaching home grant another roll after the queued dice are used.
   const reachedGoal = nextProg === 56;
-  const extraTurn = (die === 6 && state.sixStreak < 2) || captured || reachedGoal;
+  const extraTurn =
+    captured ||
+    reachedGoal ||
+    ((state.diceQueue?.length ?? 0) === 0 && die === 6 && state.sixStreak < 2);
 
   return {
     ...state,
@@ -352,6 +410,7 @@ export function applyLudoMove(state: LudoState, tokenIdx: number): LudoState | n
     lastMove: { player: p, tokenIdx, captured },
     sixStreak: die === 6 && extraTurn ? state.sixStreak + 1 : 0,
     forfeitTurn: false,
+    diceQueue: [],
   };
 }
 

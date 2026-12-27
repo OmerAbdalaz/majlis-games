@@ -2230,7 +2230,7 @@ export function GameScreen({
                   className="flex w-full items-center justify-center gap-2 rounded-xl bg-[#1F8A4C] py-3 text-sm font-extrabold text-white border border-[#6EE7B7]/45 shadow-md hover:bg-[#25A25A] active:scale-[0.98] transition-all"
                 >
                   <Share2 className="h-4 w-4 shrink-0" />
-                  <span>تحدَّ صديقك عبر واتساب</span>
+                  <span>شارك انتصارك عبر واتساب</span>
                 </a>
               )}
               {usesLevelSystem && snap.winner === 1 && selectedLevel < 12 && (

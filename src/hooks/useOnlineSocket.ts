@@ -43,6 +43,7 @@ export function useOnlineSocket(enabled: boolean) {
   const [incomingTaunt, setIncomingTaunt] = useState<OnlineTauntEvent | null>(null);
   const [incomingVoice, setIncomingVoice] = useState<OnlineVoiceEvent | null>(null);
   const [incomingRtcSignal, setIncomingRtcSignal] = useState<OnlineRtcEvent | null>(null);
+  const [connectionAttempt, setConnectionAttempt] = useState(0);
 
   const send = useCallback((payload: Record<string, unknown>) => {
     if (wsRef.current && wsRef.current.readyState === WebSocket.OPEN) {
@@ -143,7 +144,17 @@ export function useOnlineSocket(enabled: boolean) {
         wsRef.current = null;
       }
     };
-  }, [enabled]);
+  }, [enabled, connectionAttempt]);
+
+  const retryConnection = useCallback(() => {
+    if (reconnectTimerRef.current) {
+      window.clearTimeout(reconnectTimerRef.current);
+      reconnectTimerRef.current = null;
+    }
+    wsRef.current?.close();
+    wsRef.current = null;
+    setConnectionAttempt((attempt) => attempt + 1);
+  }, []);
 
   const createRoom = useCallback(
     (gameId: GameId, name: string, isPublic: boolean) => {
@@ -209,6 +220,7 @@ export function useOnlineSocket(enabled: boolean) {
 
   return {
     connState,
+    retryConnection,
     publicRooms,
     activeRoom,
     errorMsg,

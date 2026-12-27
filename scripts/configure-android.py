@@ -193,12 +193,12 @@ def configure_manifest() -> None:
     app_name = resources.find("string[@name='app_name']")
     if app_name is None:
         app_name = ET.SubElement(resources, "string", {"name": "app_name"})
-    app_name.text = "سيجة وكوتشينة: ألعاب سودانية 7 في 1"
+    app_name.text = "مجلس الألعاب: ألعاب سودانية وعالمية"
     strings_tree.write(strings_path, encoding="utf-8", xml_declaration=True)
 
 
 def configure_icons() -> None:
-    source = ROOT / "public/assets/app-icon.svg"
+    source = ROOT / "public/app-icon.png"
     sizes = {
         "mipmap-mdpi": 48,
         "mipmap-hdpi": 72,
