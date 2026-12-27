@@ -55,6 +55,12 @@ import { LevelPickerModal } from './LevelPickerModal';
 import { PiecesSheet } from './PiecesSheet';
 import { RulesModal } from './RulesModal';
 import { IsolatedIframeBanner } from './IsolatedIframeBanner';
+import {
+  clearSavedOfflineMatch,
+  loadSavedOfflineMatch,
+  saveOfflineMatch,
+  type PlayerAvatar,
+} from '../utils/storage';
 import { createInitialGameState } from '../games/registry';
 import { applySeegaMove, getSeegaBestMove, type SeegaMove, type SeegaState } from '../games/seega';
 import {
@@ -154,6 +160,8 @@ interface GameScreenProps {
   muted: boolean;
   hapticsEnabled: boolean;
   tauntMuted?: boolean;
+  playerAvatar: PlayerAvatar;
+  matchStake?: number;
   aiTimerEnabled?: boolean;
   onlineRoom?: ActiveOnlineRoom | null;
   incomingTaunt?: OnlineTauntEvent | null;
@@ -241,6 +249,8 @@ export function GameScreen({
   muted,
   hapticsEnabled,
   tauntMuted = false,
+  playerAvatar,
+  matchStake = 0,
   aiTimerEnabled = false,
   onlineRoom,
   incomingTaunt,
@@ -291,10 +301,17 @@ export function GameScreen({
     GAME_LEVELS_12[Math.max(0, Math.min(11, selectedLevel - 1))] ?? GAME_LEVELS_12[0];
   const winRewardAmount = usesLevelSystem ? currentLevelInfo.rewardCoins : WIN_COIN_REWARD;
 
+  const [restoredMatch] = useState(() => loadSavedOfflineMatch());
+  const canRestoreMatch = restoredMatch?.gameId === gameId &&
+    restoredMatch.mode === mode &&
+    restoredMatch.ludoPlayerCount === ludoPlayerCount &&
+    restoredMatch.ludoPlayerColor === ludoPlayerColor;
   const [localState, setLocalState] = useState<unknown>(() =>
-    createInitialGameState(gameId, ludoPlayerCount, ludoPlayerColor),
+    canRestoreMatch ? restoredMatch.state : createInitialGameState(gameId, ludoPlayerCount, ludoPlayerColor),
   );
-  const [history, setHistory] = useState<unknown[]>([]);
+  const [history, setHistory] = useState<unknown[]>(() =>
+    canRestoreMatch ? restoredMatch.history : [],
+  );
   const [hint, setHint] = useState<unknown>(null);
   const [piecesOpen, setPiecesOpen] = useState(false);
   const [rulesOpen, setRulesOpen] = useState(false);
@@ -304,6 +321,7 @@ export function GameScreen({
   const [tauntMenuOpen, setTauntMenuOpen] = useState(false);
   const [outOfHintsOpen, setOutOfHintsOpen] = useState(false);
   const [earnedReward, setEarnedReward] = useState<number>(0);
+  const [earnedStakeReward, setEarnedStakeReward] = useState<number>(0);
   const [doubledThisRound, setDoubledThisRound] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
   const [tauntBubble, setTauntBubble] = useState<{ text: string; sender?: string; id: number } | null>(null);
@@ -314,6 +332,7 @@ export function GameScreen({
   const [voicePlayingFrom, setVoicePlayingFrom] = useState<string | null>(null);
 
   const recordedRef = useRef(false);
+  const gameConfigRef = useRef(`${gameId}:${mode}:${ludoPlayerCount}:${ludoPlayerColor}`);
   const hintTimerRef = useRef<number | null>(null);
   const tauntTimerRef = useRef<number | null>(null);
   const ludoHopTimerRef = useRef<number | null>(null);
@@ -411,12 +430,16 @@ export function GameScreen({
 
   useEffect(() => {
     if (!isOnline) {
+      const config = `${gameId}:${mode}:${ludoPlayerCount}:${ludoPlayerColor}`;
+      if (gameConfigRef.current === config) return;
+      gameConfigRef.current = config;
       clearLudoHop();
       setLocalState(createInitialGameState(gameId, ludoPlayerCount, ludoPlayerColor));
       setHistory([]);
       clearHint();
       setAiThinking(false);
       setEarnedReward(0);
+      setEarnedStakeReward(0);
       setDoubledThisRound(false);
       setTauntMenuOpen(false);
       recordedRef.current = false;
@@ -426,9 +449,44 @@ export function GameScreen({
   }, [gameId, mode, isOnline, ludoPlayerCount, ludoPlayerColor, clearHint, clearLudoHop]);
 
   useEffect(() => {
+    if (mode === 'online') return;
+    if (snap.winner) {
+      clearSavedOfflineMatch();
+      return;
+    }
+    saveOfflineMatch({
+      gameId,
+      mode,
+      state: localState,
+      history,
+      playerNames,
+      ludoPlayerCount,
+      ludoPlayerColor,
+      difficulty: aiDifficulty,
+      aiTimerEnabled,
+      selectedLevel,
+      stake: matchStake,
+    });
+  }, [
+    gameId,
+    mode,
+    localState,
+    history,
+    playerNames,
+    ludoPlayerCount,
+    ludoPlayerColor,
+    aiDifficulty,
+    aiTimerEnabled,
+    selectedLevel,
+    matchStake,
+    snap.winner,
+  ]);
+
+  useEffect(() => {
     if (isOnline && !snap.winner) {
       recordedRef.current = false;
       setEarnedReward(0);
+      setEarnedStakeReward(0);
       setDoubledThisRound(false);
       clearHint();
     }
@@ -516,9 +574,11 @@ export function GameScreen({
     recordedRef.current = true;
 
     if (snap.winner === 'draw') {
+      setEarnedStakeReward(mode === 'online' ? 0 : matchStake);
       window.setTimeout(() => sfx.draw(), 160);
       onMatchEnd?.(gameId, mode, 'draw');
     } else if (mode === 'local') {
+      setEarnedStakeReward(snap.winner === 1 ? matchStake * 2 : 0);
       window.setTimeout(() => {
         if (gameId === 'chess' && (state as ChessState)?.check) sfx.checkmate();
         sfx.win();
@@ -529,6 +589,7 @@ export function GameScreen({
     } else {
       const targetWinPlayer = gameId === 'ludo' && mode === 'ai' ? humanLudoPlayer : myPlayer;
       const won = snap.winner === targetWinPlayer;
+      setEarnedStakeReward(won ? matchStake * 2 : 0);
       if (won) {
         window.setTimeout(() => {
           if (gameId === 'chess' && (state as ChessState)?.check) sfx.checkmate();
@@ -553,6 +614,7 @@ export function GameScreen({
     onRoundCompleted?.();
   }, [
     snap.winner,
+    matchStake,
     state,
     gameId,
     mode,
@@ -986,6 +1048,7 @@ export function GameScreen({
     clearHint();
     setAiThinking(false);
     setEarnedReward(0);
+    setEarnedStakeReward(0);
     setDoubledThisRound(false);
     recordedRef.current = false;
 
@@ -1022,6 +1085,7 @@ export function GameScreen({
     clearLudoHop();
     clearHint();
     setEarnedReward(0);
+    setEarnedStakeReward(0);
     setDoubledThisRound(false);
     recordedRef.current = false;
     setTimeLeft(TURN_TIMER_SECONDS);
@@ -1043,6 +1107,7 @@ export function GameScreen({
     clearLudoHop();
     clearHint();
     setEarnedReward(0);
+    setEarnedStakeReward(0);
     setDoubledThisRound(false);
     recordedRef.current = false;
     setLocalState(createInitialGameState(gameId));
@@ -1184,6 +1249,7 @@ export function GameScreen({
       : mode === 'local' && snap.winner === 2
         ? playerNames[1]?.trim() || meta.player2Label
         : playerNames[0]?.trim() || meta.player1Label;
+  const totalMatchCoins = earnedReward + earnedStakeReward;
 
   const shareVictoryCard = async () => {
     const canvas = document.createElement('canvas');
@@ -1329,7 +1395,7 @@ export function GameScreen({
             </>
           )}
           <span className="relative z-10 flex h-full w-full items-center justify-center overflow-hidden rounded-full bg-[#1C2A6E] ring-1 ring-[#3F2408]">
-            <PlayerProfileAvatar />
+            <PlayerProfileAvatar avatar={playerAvatar} />
           </span>
           {isOnline && onlineVoice && (
             <span
@@ -1576,6 +1642,19 @@ export function GameScreen({
           className="absolute top-2 left-2 z-40 flex h-8 w-8 items-center justify-center rounded-lg border border-[#D4AF37]/60 bg-[#071F16]/85 text-[#F5DC84] shadow-[0_3px_10px_rgba(0,0,0,0.6)] transition-transform active:scale-95"
         >
           {gameChromeVisible ? <Maximize2 className="h-4 w-4" /> : <Minimize2 className="h-4 w-4" />}
+        </button>
+
+        <button
+          type="button"
+          onClick={() => {
+            sfx.tap();
+            setRulesOpen(true);
+          }}
+          aria-label="قوانين اللعبة"
+          title="قوانين اللعبة"
+          className={`absolute top-2.5 z-40 flex h-8 w-8 items-center justify-center rounded-lg border border-[#D4AF37]/60 bg-[#071F16]/90 text-[#F5DC84] shadow-[0_3px_10px_rgba(0,0,0,0.6)] ${gameId === 'ludo' ? 'left-24' : 'left-12'}`}
+        >
+          <HelpCircle className="h-4.5 w-4.5" />
         </button>
 
         <button
@@ -2286,7 +2365,7 @@ export function GameScreen({
       {snap.winner && (
         <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/62 backdrop-blur-[2px] p-4">
           <div className="relative overflow-hidden flex w-full max-w-xs flex-col items-center gap-4 rounded-3xl bg-gradient-to-b from-[#134A35] to-[#0B2D20] border border-[#F5DC84]/60 p-6 text-center shadow-2xl animate-pop-in">
-            {earnedReward > 0 && (
+            {totalMatchCoins > 0 && (
               <div className="pointer-events-none absolute inset-x-0 top-0 h-32 overflow-hidden" aria-hidden="true">
                 {CONFETTI_ITEMS.map((c, idx) => (
                   <span
@@ -2314,12 +2393,10 @@ export function GameScreen({
                   المستوى {currentLevelInfo.level}: {currentLevelInfo.title}
                 </p>
               )}
-              {earnedReward > 0 && (
-                <div className="mt-3 inline-flex items-center gap-1.5 rounded-xl bg-[#D4AF37]/20 border border-[#F5DC84]/45 px-4 py-1.5 text-sm font-extrabold text-[#FFF0B3] tabular-nums">
-                  <Coins className="h-4.5 w-4.5 text-[#F5DC84]" />
-                  <span>+{earnedReward} كوينز مكافأة الفوز!</span>
-                </div>
-              )}
+              <div className="mt-3 inline-flex items-center gap-1.5 rounded-xl bg-[#D4AF37]/20 border border-[#F5DC84]/45 px-4 py-1.5 text-sm font-extrabold text-[#FFF0B3] tabular-nums">
+                <Coins className="h-4.5 w-4.5 text-[#F5DC84]" />
+                <span>الكوينز المكتسبة: +{totalMatchCoins}</span>
+              </div>
             </div>
 
             <div className="relative z-10 flex w-full flex-col gap-2.5 pt-1">
@@ -2369,7 +2446,7 @@ export function GameScreen({
                 onClick={handleRestart}
                 className="w-full rounded-xl bg-[#D4AF37] py-3 text-sm font-extrabold text-[#0A2E20] hover:bg-[#E8CA68] transition-colors"
               >
-                إعادة اللعب
+                العب مرة أخرى
               </button>
               <button
                 type="button"
@@ -2493,47 +2570,8 @@ function ActionMedallionButton({
 }
 
 /** 100% offline 3D embedded SVG avatar emblem inside top-right gold frame */
-function PlayerProfileAvatar() {
-  return (
-    <svg viewBox="0 0 64 64" className="h-full w-full" aria-hidden="true">
-      <defs>
-        <radialGradient id="avBg" cx="50%" cy="32%" r="72%">
-          <stop offset="0%" stopColor="#4F7DFF" />
-          <stop offset="55%" stopColor="#263B96" />
-          <stop offset="100%" stopColor="#121B4B" />
-        </radialGradient>
-        <linearGradient id="avSuit" x1="0%" y1="0%" x2="100%" y2="100%">
-          <stop offset="0%" stopColor="#475569" />
-          <stop offset="100%" stopColor="#1E293B" />
-        </linearGradient>
-        <linearGradient id="avSkin" x1="30%" y1="10%" x2="80%" y2="90%">
-          <stop offset="0%" stopColor="#FDE2C4" />
-          <stop offset="65%" stopColor="#E4B084" />
-          <stop offset="100%" stopColor="#BD8256" />
-        </linearGradient>
-      </defs>
-      <rect width="64" height="64" fill="url(#avBg)" />
-      {/* Shoulders & blazer */}
-      <path d="M 8 64 C 10 47, 20 42, 32 42 C 44 42, 54 47, 56 64 Z" fill="url(#avSuit)" />
-      <path d="M 27 42 L 32 58 L 37 42 Z" fill="#F8FAFC" />
-      <path d="M 30.5 46 L 33.5 46 L 32.8 58 L 31.2 58 Z" fill="#D4AF37" />
-      {/* Neck */}
-      <rect x="27" y="34" width="10" height="10" rx="4" fill="#D59A6C" />
-      {/* Head */}
-      <ellipse cx="32" cy="26" rx="11.5" ry="13" fill="url(#avSkin)" />
-      {/* Styled hair */}
-      <path
-        d="M 20 25 C 19 14, 26 9, 34 10 C 42 10.5, 45 16, 44 24 C 41 18, 36 16, 29 17 C 24 18, 21.5 21, 20 25 Z"
-        fill="#3B2314"
-      />
-      {/* Glasses */}
-      <rect x="23" y="23.5" width="7.2" height="5" rx="1.6" fill="#0F172A" fillOpacity="0.35" stroke="#1E293B" strokeWidth="1.5" />
-      <rect x="33.8" y="23.5" width="7.2" height="5" rx="1.6" fill="#0F172A" fillOpacity="0.35" stroke="#1E293B" strokeWidth="1.5" />
-      <line x1="30.2" y1="25.5" x2="33.8" y2="25.5" stroke="#1E293B" strokeWidth="1.4" />
-      {/* Confident subtle smile */}
-      <path d="M 28.5 33 Q 32 35.5 35.5 33" fill="none" stroke="#8C4F30" strokeWidth="1.5" strokeLinecap="round" />
-    </svg>
-  );
+function PlayerProfileAvatar({ avatar }: { avatar: PlayerAvatar }) {
+  return <span className="text-[22px] leading-none" aria-hidden="true">{avatar}</span>;
 }
 
 /** Chunky 3D glowing golden lightbulb for Hint medallion */
