@@ -103,6 +103,7 @@ export default function App() {
   const [onlineSelectedGameId, setOnlineSelectedGameId] = useState<GameId | null>(null);
   const [matchPlayerNames, setMatchPlayerNames] = useState<string[]>([]);
   const [showExitConfirm, setShowExitConfirm] = useState(false);
+  const [showExitToast, setShowExitToast] = useState(false);
 
   const [pieceThemeId, setPieceThemeId] = useState<PieceThemeId>(() => loadPieceTheme());
   const [is3DView, setIs3DView] = useState<boolean>(() => loadIs3DView());
@@ -140,8 +141,6 @@ export default function App() {
     loadEquippedSkins(),
   );
   const [offlineAdMsg, setOfflineAdMsg] = useState<string | null>(null);
-  const [returningToHome, setReturningToHome] = useState(false);
-
   const onlineEnabled = true;
   const socket = useOnlineSocket(onlineEnabled);
   const voice = useOnlineVoice({
@@ -171,6 +170,8 @@ export default function App() {
   };
 
   const ignoreNextPopRef = useRef(false);
+  const exitPressedAtRef = useRef(0);
+  const exitToastTimerRef = useRef<number | null>(null);
   const leaveRoomRef = useRef(socket.leaveRoom);
   leaveRoomRef.current = socket.leaveRoom;
 
@@ -194,14 +195,12 @@ export default function App() {
       // 1. If exit modal is open, cancel it and keep player on Home
       if (curr.showExitConfirm) {
         setShowExitConfirm(false);
-        setReturningToHome(false);
         window.history.pushState({ majlis: 'home' }, '');
         return;
       }
 
       // 2. Confirm before leaving an online match for the home screen.
       if (curr.inOnlineMatch) {
-        setReturningToHome(true);
         setShowExitConfirm(true);
         window.history.pushState({ majlis: 'home' }, '');
         return;
@@ -209,7 +208,6 @@ export default function App() {
 
       // 3. Confirm before leaving an offline game for the home screen.
       if (curr.activeOfflineGame) {
-        setReturningToHome(true);
         setShowExitConfirm(true);
         window.history.pushState({ majlis: 'home' }, '');
         return;
@@ -224,36 +222,85 @@ export default function App() {
 
       // 4. If in another bottom-nav tab (online / stats), return to Home
       if (curr.activeTab !== 'games') {
-        setActiveTab('games');
-        window.history.pushState({ majlis: 'home' }, '');
+        const previousScreen = window.history.state?.majlis;
+        const previousTab = (
+          typeof previousScreen === 'string' && previousScreen.startsWith('tab:')
+            ? previousScreen.slice(4)
+            : 'games'
+        ) as NavTab;
+        setActiveTab(previousTab);
         return;
       }
 
-      // 5. Already on Main Home Screen -> ask exit confirmation!
-      setShowExitConfirm(true);
+      const previousScreen = window.history.state?.majlis;
+      if (typeof previousScreen === 'string' && previousScreen.startsWith('tab:')) {
+        setActiveTab(previousScreen.slice(4) as NavTab);
+        return;
+      }
+
+      // 5. Require a second Back press at the home screen before leaving.
+      const now = Date.now();
+      if (now - exitPressedAtRef.current < 2000) {
+        exitPressedAtRef.current = 0;
+        setShowExitToast(false);
+        if (exitToastTimerRef.current !== null) {
+          window.clearTimeout(exitToastTimerRef.current);
+          exitToastTimerRef.current = null;
+        }
+        window.history.back();
+        return;
+      }
+
+      exitPressedAtRef.current = now;
+      setShowExitToast(true);
+      if (exitToastTimerRef.current !== null) {
+        window.clearTimeout(exitToastTimerRef.current);
+      }
+      exitToastTimerRef.current = window.setTimeout(() => {
+        exitPressedAtRef.current = 0;
+        exitToastTimerRef.current = null;
+        setShowExitToast(false);
+      }, 2000);
       window.history.pushState({ majlis: 'home' }, '');
     };
 
     window.addEventListener('popstate', onPopState);
-    return () => window.removeEventListener('popstate', onPopState);
+    return () => {
+      window.removeEventListener('popstate', onPopState);
+      if (exitToastTimerRef.current !== null) {
+        window.clearTimeout(exitToastTimerRef.current);
+      }
+    };
+  }, []);
+
+  const resetExitPrompt = useCallback(() => {
+    exitPressedAtRef.current = 0;
+    setShowExitToast(false);
+    if (exitToastTimerRef.current !== null) {
+      window.clearTimeout(exitToastTimerRef.current);
+      exitToastTimerRef.current = null;
+    }
   }, []);
 
   // Push history entry whenever player navigates forward into a tab or game
   const navigateToTab = useCallback(
     (tab: NavTab) => {
       if (tab === activeTab) return;
-      if (tab !== 'games') {
-        window.history.pushState({ majlis: `tab:${tab}` }, '');
-      }
+      resetExitPrompt();
+      window.history.pushState({ majlis: `tab:${tab}` }, '');
       setActiveTab(tab);
     },
-    [activeTab],
+    [activeTab, resetExitPrompt],
   );
 
-  const openOfflineGame = useCallback((id: GameId) => {
-    window.history.pushState({ majlis: `game:${id}` }, '');
-    setActiveOfflineGame(id);
-  }, []);
+  const openOfflineGame = useCallback(
+    (id: GameId) => {
+      resetExitPrompt();
+      window.history.pushState({ majlis: `game:${id}` }, '');
+      setActiveOfflineGame(id);
+    },
+    [resetExitPrompt],
+  );
 
   const closeOfflineGame = useCallback(() => {
     setActiveOfflineGame(null);
@@ -501,7 +548,6 @@ export default function App() {
 
   const handleConfirmBack = useCallback(() => {
     setShowExitConfirm(false);
-    setReturningToHome(false);
     if (stateRef.current.inOnlineMatch) leaveRoomRef.current();
     setInOnlineMatch(false);
     setActiveOfflineGame(null);
@@ -533,7 +579,10 @@ export default function App() {
               coins={coins}
               inviteCode={inviteCode}
               onOpenShop={() => navigateToTab('shop')}
-              onSelectGame={(id) => setSetupGameId(id)}
+              onSelectGame={(id) => {
+                resetExitPrompt();
+                setSetupGameId(id);
+              }}
               onRedeemInvite={handleRedeemInvite}
             />
           )}
@@ -601,7 +650,6 @@ export default function App() {
             gameId={setupGameId}
             coins={coins}
             initialStake={selectedStake}
-            initialCompletedLevels={setupGameId ? completedLevels[setupGameId] ?? [] : []}
             initialDifficulty={aiDifficulty}
             initialSelectedLevel={
               setupGameId ? (selectedLevels[setupGameId] ?? 1) : 1
@@ -761,13 +809,21 @@ export default function App() {
         />
       )}
 
-      {/* Confirm phone Back navigation before returning to the main menu. */}
+      {showExitToast && (
+        <div
+          role="status"
+          className="fixed bottom-8 left-1/2 z-[110] -translate-x-1/2 rounded-full border border-[#D4AF37]/60 bg-[#0D3627]/95 px-5 py-3 text-sm font-extrabold text-[#F5DC84] shadow-xl"
+        >
+          اضغط مرة أخرى للخروج
+        </div>
+      )}
+
+      {/* Confirm phone Back navigation before leaving an active match. */}
       {showExitConfirm && (
         <div
           className="fixed inset-0 z-[110] flex items-center justify-center bg-black/65 backdrop-blur-[2px] p-4"
           onClick={() => {
             setShowExitConfirm(false);
-            setReturningToHome(false);
           }}
         >
           <div
@@ -778,7 +834,7 @@ export default function App() {
             onClick={(e) => e.stopPropagation()}
           >
             <h2 id="exit-dialog-title" className="text-lg font-extrabold text-[#F5EFE0]">
-              {returningToHome ? 'هل تريد العودة إلى القائمة الرئيسية؟' : 'هل تريد البقاء في التطبيق؟'}
+              هل تريد الانسحاب من المباراة الحالية؟
             </h2>
             <div className="grid w-full grid-cols-2 gap-3">
               <button
@@ -786,11 +842,10 @@ export default function App() {
                 onClick={() => {
                   sfx.tap();
                   setShowExitConfirm(false);
-                  setReturningToHome(false);
                 }}
                 className="rounded-xl bg-[#082419] py-2.5 text-sm font-bold text-[#F5EFE0] border border-[#D4AF37]/30"
               >
-                {returningToHome ? 'متابعة اللعب' : 'إلغاء'}
+                البقاء في المباراة
               </button>
               <button
                 type="button"
@@ -800,7 +855,7 @@ export default function App() {
                 }}
                 className="rounded-xl bg-[#D4AF37] py-2.5 text-sm font-extrabold text-[#0A2E20]"
               >
-                {returningToHome ? 'القائمة الرئيسية' : 'البقاء في التطبيق'}
+                الانسحاب
               </button>
             </div>
           </div>
