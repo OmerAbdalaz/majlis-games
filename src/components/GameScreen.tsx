@@ -9,9 +9,11 @@ import {
   Gift,
   HelpCircle,
   Lightbulb,
+  Maximize2,
   MessageCircle,
   Mic,
   MicOff,
+  Minimize2,
   Palette,
   RotateCcw,
   Settings,
@@ -293,6 +295,7 @@ export function GameScreen({
   const [piecesOpen, setPiecesOpen] = useState(false);
   const [rulesOpen, setRulesOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [gameChromeVisible, setGameChromeVisible] = useState(true);
   const [levelPickerOpen, setLevelPickerOpen] = useState(false);
   const [tauntMenuOpen, setTauntMenuOpen] = useState(false);
   const [outOfHintsOpen, setOutOfHintsOpen] = useState(false);
@@ -1246,17 +1249,19 @@ export function GameScreen({
 
   return (
     <div
-      className={`fixed inset-0 z-50 flex h-[100dvh] max-h-[100dvh] flex-col overflow-hidden select-none ${
-        topBannerVisible ? 'pt-[56px]' : ''
-      }`}
+      className={`game-screen-root fixed inset-0 z-50 flex h-[100dvh] max-h-[100dvh] flex-col overflow-hidden select-none ${
+        gameChromeVisible ? '' : 'game-screen-immersive'
+      } ${topBannerVisible ? 'pt-[56px]' : ''}`}
       style={{
         background:
           'radial-gradient(ellipse 88% 58% at 50% 48%, #074C3E 0%, #032B24 44%, #021716 78%, #010D0E 100%)',
       }}
     >
+      {gameChromeVisible && (
+        <>
       {/* Top Luxury Wooden Header Plank with Gleaming Gold Bottom Trim */}
       <header
-        className="relative z-40 flex shrink-0 items-center justify-between gap-2 px-3 pt-safe pb-2.5 sm:px-5"
+        className="relative z-40 flex shrink-0 items-center justify-between gap-2 px-2 pt-safe pb-1 sm:px-4"
         style={{
           backgroundImage: `linear-gradient(180deg, rgba(22, 8, 2, 0.72) 0%, rgba(120, 58, 16, 0.14) 45%, rgba(28, 10, 2, 0.62) 100%), ${WOOD_HEADER_SVG}`,
           backgroundSize: 'cover, 300px 120px',
@@ -1282,7 +1287,7 @@ export function GameScreen({
             setSettingsOpen(true);
           }}
           aria-label="ملف اللاعب والإعدادات"
-          className="relative flex h-13 w-13 shrink-0 items-center justify-center rounded-full p-[3px] shadow-[0_6px_14px_rgba(0,0,0,0.68)] transition-transform active:scale-95 sm:h-14 sm:w-14"
+          className="relative flex h-10 w-10 shrink-0 items-center justify-center rounded-full p-[3px] shadow-[0_6px_14px_rgba(0,0,0,0.68)] transition-transform active:scale-95 sm:h-11 sm:w-11"
           style={{
             background:
               isOnline && onlineVoice?.micEnabled && onlineVoice.isSpeaking
@@ -1359,7 +1364,7 @@ export function GameScreen({
           }`}
         >
           <h1
-            className="truncate text-base font-extrabold leading-tight sm:text-lg"
+            className="truncate text-sm font-extrabold leading-tight sm:text-base"
             style={{
               color: '#F6D66E',
               textShadow: '0 2px 3px rgba(0, 0, 0, 0.85)',
@@ -1367,7 +1372,7 @@ export function GameScreen({
           >
             {usesLevelSystem ? `المستوى ${currentLevelInfo.level}` : meta.name}
           </h1>
-          <div className="mt-0.5 flex flex-wrap items-center justify-center gap-1.5 text-[12px] font-bold text-[#F5EFE0] leading-tight">
+          <div className="mt-0.5 flex flex-wrap items-center justify-center gap-1 text-[11px] font-bold text-[#F5EFE0] leading-tight">
             <span style={{ textShadow: '0 1px 2px rgba(0,0,0,0.85)' }}>
               {usesLevelSystem ? currentLevelInfo.title : turnText}
             </span>
@@ -1379,7 +1384,7 @@ export function GameScreen({
             )}
           </div>
           {usesLevelSystem && !snap.winner && (
-            <span className="mt-0.5 text-[10px] font-semibold text-[#D6C3A5]">
+            <span className="mt-0.5 text-[9px] font-semibold text-[#D6C3A5]">
               {turnText}
             </span>
           )}
@@ -1394,7 +1399,7 @@ export function GameScreen({
           }}
           aria-label="الإعدادات"
           title="الإعدادات"
-          className="relative flex h-13 w-12 shrink-0 items-center justify-center transition-transform active:scale-95 sm:h-14 sm:w-13"
+          className="relative flex h-10 w-10 shrink-0 items-center justify-center transition-transform active:scale-95 sm:h-11 sm:w-11"
         >
           {/* Red shield/ribbon hanging from header top */}
           <span
@@ -1416,7 +1421,7 @@ export function GameScreen({
             }}
           />
           <Settings
-            className="relative z-10 h-6.5 w-6.5 drop-shadow-[0_2px_3px_rgba(0,0,0,0.85)]"
+            className="relative z-10 h-5.5 w-5.5 drop-shadow-[0_2px_3px_rgba(0,0,0,0.85)]"
             style={{ color: '#FFB834' }}
             strokeWidth={2.4}
           />
@@ -1523,17 +1528,35 @@ export function GameScreen({
           )}
         </div>
       )}
+        </>
+      )}
 
       {/* Main game stage with clean clearance above bottom action toolbar and around back arrow */}
       <main
         className={`relative z-10 flex flex-1 min-h-0 w-full items-center justify-center ${
-          gameId === 'chess'
-            ? 'overflow-visible px-2 pt-7 pb-3 sm:px-6 sm:pt-9 sm:pb-4'
-            : gameId === 'ludo'
-              ? 'overflow-hidden px-[2vw] pt-11 pb-2 sm:px-4 sm:pt-12'
-              : 'overflow-hidden px-2 py-2 sm:px-6 sm:py-3'
+          gameChromeVisible
+            ? gameId === 'chess'
+              ? 'overflow-visible px-2 pt-7 pb-3 sm:px-6 sm:pt-9 sm:pb-4'
+              : gameId === 'ludo'
+                ? 'overflow-hidden px-[2vw] pt-11 pb-2 sm:px-4 sm:pt-12'
+                : 'overflow-hidden px-2 py-2 sm:px-6 sm:py-3'
+            : 'overflow-hidden px-1 py-1'
         }`}
       >
+        <button
+          type="button"
+          onClick={() => {
+            sfx.tap();
+            setGameChromeVisible((visible) => !visible);
+          }}
+          aria-label={gameChromeVisible ? 'إخفاء الأشرطة' : 'إظهار الأشرطة'}
+          aria-pressed={!gameChromeVisible}
+          title={gameChromeVisible ? 'ملء الشاشة' : 'إظهار الأشرطة'}
+          className="absolute top-2 left-2 z-40 flex h-8 w-8 items-center justify-center rounded-lg border border-[#D4AF37]/60 bg-[#071F16]/85 text-[#F5DC84] shadow-[0_3px_10px_rgba(0,0,0,0.6)] transition-transform active:scale-95"
+        >
+          {gameChromeVisible ? <Maximize2 className="h-4 w-4" /> : <Minimize2 className="h-4 w-4" />}
+        </button>
+
         <button
           type="button"
           onClick={() => {
@@ -1573,7 +1596,7 @@ export function GameScreen({
         </button>
 
         {/* Compact Ta'rasa button for Ludo (all other 6 games show it in the bottom toolbar) */}
-        {gameId === 'ludo' && (
+        {gameChromeVisible && gameId === 'ludo' && (
           <button
             type="button"
             onClick={() => {
@@ -1582,7 +1605,7 @@ export function GameScreen({
               setTauntMenuOpen((o) => !o);
             }}
             aria-label="إرسال طعرسة"
-            className={`absolute top-2.5 left-3 z-30 flex items-center gap-1.5 rounded-xl border px-2.5 py-1.5 text-xs font-extrabold shadow-[0_4px_12px_rgba(0,0,0,0.65)] transition-transform active:scale-95 sm:left-5 ${
+            className={`absolute top-2.5 left-12 z-30 flex items-center gap-1.5 rounded-xl border px-2.5 py-1.5 text-xs font-extrabold shadow-[0_4px_12px_rgba(0,0,0,0.65)] transition-transform active:scale-95 sm:left-14 ${
               tauntMenuOpen
                 ? 'border-[#FFF0A6] bg-[#D4AF37] text-[#1A1002]'
                 : 'border-[#D4AF37]/60 bg-[#3B1E08]/95 text-[#FFE89C] hover:border-[#FFF0A6]'
@@ -1814,17 +1837,18 @@ export function GameScreen({
       </main>
 
       {/* Chunky 3D Glossy Wooden & Metallic Gold/Bronze Bottom Action Buttons (hidden on Ludo to maximize board) */}
-      {gameId !== 'ludo' && (
-      <footer className="relative z-40 flex shrink-0 items-center justify-center px-3 pb-safe pt-2 pb-3 sm:pt-3 sm:pb-4">
+      {gameChromeVisible && gameId !== 'ludo' && (
+      <footer className="relative z-40 flex shrink-0 items-center justify-center px-3 pb-safe pt-1 pb-1.5">
         <div
           role="toolbar"
           aria-label="أدوات اللعبة"
-          className="flex w-full max-w-[440px] items-start justify-around gap-2 sm:gap-4"
+          className="flex w-full max-w-[440px] items-start justify-around gap-1 sm:gap-2"
         >
           <ActionMedallionButton
             label="البدء من جديد"
             variant="gold"
             onClick={handleRestart}
+            compact
           >
             <RestartGoldIcon />
           </ActionMedallionButton>
@@ -1836,6 +1860,7 @@ export function GameScreen({
               sfx.tap();
               setPiecesOpen(true);
             }}
+            compact
           >
             <BronzeRookIcon />
           </ActionMedallionButton>
@@ -1846,6 +1871,7 @@ export function GameScreen({
               variant={history.length > 0 ? 'gold' : 'bronze'}
               disabled={history.length === 0}
               onClick={handleUndo}
+              compact
             >
               <UndoGoldIcon active={history.length > 0} />
             </ActionMedallionButton>
@@ -1859,6 +1885,7 @@ export function GameScreen({
               else sfx.tap();
               setTauntMenuOpen((o) => !o);
             }}
+            compact
           >
             <MessageCircle
               className="h-7 w-7 drop-shadow-[0_2px_3px_rgba(0,0,0,0.8)]"
@@ -1895,6 +1922,7 @@ export function GameScreen({
                   handleToggleMic();
                 }
               }}
+              compact
             >
               {(onlineVoice ? !onlineVoice.micEnabled : isRecordingMic) ? (
                 <MicOff
@@ -1922,6 +1950,7 @@ export function GameScreen({
             badge={hints}
             disabled={Boolean(snap.winner) || boardDisabled}
             onClick={handleHint}
+            compact
           >
             <GlowingBulbIcon />
           </ActionMedallionButton>
@@ -2325,6 +2354,7 @@ function ActionMedallionButton({
   variant,
   badge,
   disabled = false,
+  compact = false,
   onClick,
   children,
 }: {
@@ -2332,6 +2362,7 @@ function ActionMedallionButton({
   variant: 'gold' | 'bronze' | 'urgent';
   badge?: number;
   disabled?: boolean;
+  compact?: boolean;
   onClick: () => void;
   children: React.ReactNode;
 }) {
@@ -2378,12 +2409,16 @@ function ActionMedallionButton({
       type="button"
       disabled={disabled}
       onClick={onClick}
-      className={`group flex flex-col items-center gap-1.5 focus-visible:outline-none transition-transform active:scale-95 ${
+      className={`group flex flex-col items-center ${
+        compact ? 'gap-0.5' : 'gap-1.5'
+      } focus-visible:outline-none transition-transform active:scale-95 ${
         disabled ? 'opacity-65 cursor-not-allowed active:scale-100' : ''
       }`}
     >
       <span
-        className="relative flex h-[62px] w-[62px] items-center justify-center rounded-full p-[3.5px] sm:h-[68px] sm:w-[68px]"
+        className={`relative flex items-center justify-center rounded-full p-[3.5px] ${
+          compact ? 'h-11 w-11 sm:h-[50px] sm:w-[50px]' : 'h-[62px] w-[62px] sm:h-[68px] sm:w-[68px]'
+        }`}
         style={outerRingStyle}
       >
         <span
@@ -2402,7 +2437,9 @@ function ActionMedallionButton({
         )}
       </span>
       <span
-        className="text-[11px] sm:text-[12px] font-bold leading-none whitespace-nowrap"
+        className={`font-bold leading-none whitespace-nowrap ${
+          compact ? 'text-[9px] sm:text-[10px]' : 'text-[11px] sm:text-[12px]'
+        }`}
         style={{
           color: variant === 'gold' ? '#F5EFE0' : '#C9C0AD',
           textShadow: '0 2px 3px rgba(0, 0, 0, 0.85)',

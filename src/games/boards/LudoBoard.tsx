@@ -362,7 +362,7 @@ export function LudoBoard({
   const pawnFinish = skin?.finish ?? 'classic';
 
   return (
-    <div className="flex w-full max-w-[min(96vw,64dvh,540px)] flex-col items-center justify-center gap-1.5 pb-1 sm:gap-2">
+    <div className="flex w-full max-w-[min(96vw,var(--game-board-max-height),540px)] flex-col items-center justify-center gap-1.5 pb-1 sm:gap-2">
       {/* Top Corners Row (Clockwise opposite corners anchored cleanly above board) */}
       <div dir="ltr" className="flex w-full items-center justify-between gap-2 px-0.5">
         {hasTopLeft ? renderCornerBox(cornerSlots.tl, 'left') : <div className="shrink-0" />}
